@@ -487,7 +487,7 @@ impl AsyncComponent for Greeter {
                 } else if info.sess_id.is_none() {
                     info.sess_id = model.sys_util.get_sessions().keys().min().map(|session| GString::from(session.as_str()));
                 }
-                widgets.ui.sessions_box.set_active_id(info.sess_id.as_deref());
+                widgets.ui.sessions_box.set_active_id(info.sess_id.as_ref().map(|session| session.as_str()));
                 // The user-change event queued by setup_users_sessions runs first.
                 sender.input(Self::Input::AutoPrompt(info));
             }

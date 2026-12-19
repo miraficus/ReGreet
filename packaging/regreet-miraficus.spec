@@ -1,3 +1,5 @@
+%global debug_package %{nil}
+
 Name:           regreet-miraficus
 Version:        0.5.0
 Release:        %{?build_release}%{!?build_release:1}%{?dist}
@@ -41,7 +43,7 @@ install -Dm644 examples/monochrome.toml "%{buildroot}%{_datadir}/%{name}/example
 install -Dm644 examples/monochrome.css "%{buildroot}%{_datadir}/%{name}/examples/monochrome.css"
 
 %files
-%license LICENSE
+%license LICENSES/
 %doc README.md
 %{_bindir}/regreet-miraficus
 %{_datadir}/%{name}

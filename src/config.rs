@@ -196,3 +196,22 @@ impl Config {
         self.desktop_layout
     }
 }
+
+#[cfg(test)]
+mod tests {
+    use super::Config;
+
+    #[test]
+    fn desktop_layout_is_opt_in() {
+        let config: Config = toml::from_str("").unwrap();
+        assert!(!config.desktop_layout());
+        assert!(!config.skip_selection());
+    }
+
+    #[test]
+    fn desktop_layout_keeps_session_selection_available() {
+        let config: Config = toml::from_str("desktop_layout = true\nskip_selection = true").unwrap();
+        assert!(config.desktop_layout());
+        assert!(!config.skip_selection());
+    }
+}
