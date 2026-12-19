@@ -81,9 +81,10 @@ impl WidgetTemplate for Ui {
 
                     /// Label for the sessions widget
                     #[name = "session_label"]
-                    #[template]
-                    attach[0, 2, 1, 1] = &EntryLabel {
+                    attach[0, 2, 1, 1] = &gtk::Label {
                         set_label: &gettext("Session:"),
+                        set_width_request: 100,
+                        set_xalign: 1.0,
                         set_height_request: 45,
                     },
 
