@@ -41,6 +41,7 @@ impl WidgetTemplate for Ui {
             gtk::Picture,
 
             /// Main login box
+            #[name = "login_panel"]
             add_overlay = &gtk::Frame {
                 set_halign: gtk::Align::Center,
                 set_valign: gtk::Align::Center,
@@ -157,18 +158,31 @@ impl WidgetTemplate for Ui {
                 },
             },
 
-            /// Optional independent session picker in the bottom-left corner.
-            #[name = "session_footer"]
+            /// Full-width desktop footer, shown only in desktop layout.
+            #[name = "desktop_bar"]
             add_overlay = &gtk::Box {
                 set_orientation: gtk::Orientation::Horizontal,
-                set_halign: gtk::Align::Start,
+                set_halign: gtk::Align::Fill,
                 set_valign: gtk::Align::End,
-                set_margin_start: 16,
-                set_margin_bottom: 16,
-                set_spacing: 8,
+                set_spacing: 12,
                 set_visible: false,
-                add_css_class: "session-footer",
                 add_css_class: "background",
+                add_css_class: "desktop-bar",
+                set_height_request: 60,
+
+                /// Session chooser at the left of the desktop footer.
+                #[name = "session_footer"]
+                gtk::Box {
+                    set_orientation: gtk::Orientation::Horizontal,
+                    set_valign: gtk::Align::Center,
+                    set_margin_start: 16,
+                    set_spacing: 8,
+                    add_css_class: "session-footer",
+                },
+
+                gtk::Box {
+                    set_hexpand: true,
+                },
             },
 
             /// Clock widget
@@ -184,11 +198,12 @@ impl WidgetTemplate for Ui {
                 inline_css: "
                     border-top-right-radius: 0px;
                     border-top-left-radius: 0px;
-                    border-top-width: 0px;
+                    border-top-width: 0px
                 ",
             },
 
-            /// Collection of widgets appearing at the bottom
+            /// Notifications and (in classic mode) power actions.
+            #[name = "bottom_widgets"]
             add_overlay = &gtk::Box {
                 set_orientation: gtk::Orientation::Vertical,
                 set_halign: gtk::Align::Center,
@@ -198,7 +213,7 @@ impl WidgetTemplate for Ui {
 
                 gtk::Frame {
                     inline_css: "
-                        border: none;
+                        border: none
                     ",
 
                     /// Notification bar for messages
@@ -223,6 +238,7 @@ impl WidgetTemplate for Ui {
                 },
 
                 /// Collection of buttons that close the greeter (eg. Reboot)
+                #[name = "power_actions"]
                 gtk::Box {
                     set_halign: gtk::Align::Center,
                     set_homogeneous: true,

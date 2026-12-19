@@ -454,7 +454,30 @@ impl AsyncComponent for Greeter {
             widgets.ui.session_footer.append(&widgets.ui.session_entry);
             widgets.ui.session_footer.append(&widgets.ui.sess_toggle);
             widgets.ui.session_label.set_width_request(-1);
-            widgets.ui.session_footer.set_visible(true);
+            widgets.ui.session_label.set_height_request(-1);
+            widgets.ui.sessions_box.set_width_request(180);
+
+            // Put the existing power actions in the same full-width bar.
+            // Their signal handlers are kept intact.
+            widgets.ui.bottom_widgets.remove(&widgets.ui.power_actions);
+            widgets.ui.desktop_bar.append(&widgets.ui.power_actions);
+            widgets.ui.power_actions.set_halign(gtk::Align::End);
+            widgets.ui.power_actions.set_valign(gtk::Align::Center);
+            widgets.ui.power_actions.set_margin_end(16);
+            widgets.ui.power_actions.set_homogeneous(false);
+            widgets.ui.power_actions.set_spacing(8);
+            widgets.ui.reboot_button.remove_css_class("destructive-action");
+            widgets.ui.poweroff_button.remove_css_class("destructive-action");
+            widgets.ui.reboot_button.add_css_class("power-action");
+            widgets.ui.poweroff_button.add_css_class("power-action");
+
+            // Keep notifications above the desktop bar, rather than behind it.
+            widgets.ui.bottom_widgets.set_margin_bottom(76);
+            widgets.ui.clock_frame.remove_css_class("background");
+            widgets.ui.clock_frame.add_css_class("desktop-clock");
+            widgets.ui.clock_frame.set_margin_top(24);
+            widgets.ui.login_panel.remove_css_class("background");
+            widgets.ui.desktop_bar.set_visible(true);
         }
         setup_users_sessions(&model, &widgets);
         setup_background(&model, &widgets).await;
@@ -466,7 +489,7 @@ impl AsyncComponent for Greeter {
             gtk::style_context_add_provider_for_display(
                 &widgets.ui.display(),
                 &provider,
-                gtk::STYLE_PROVIDER_PRIORITY_APPLICATION,
+                gtk::STYLE_PROVIDER_PRIORITY_USER,
             );
         };
 

@@ -1,26 +1,109 @@
-/* Optional GTK4 stylesheet; copy to /etc/greetd/regreet.css. */
-.login-panel {
-    background-color: rgba(25, 29, 34, 0.94);
-    border-radius: 12px;
-    border: 1px solid #50565e;
-    color: #e7e9eb;
+/* Neutral dark GTK4 palette, close to the KDE Breeze Monochrome setup.
+ * Explicitly remove Breeze's gradient images as well as solid colors. */
+frame.login-panel {
+    background-color: #202020;
+    background-image: none;
+    border: 1px solid #444444;
+    border-radius: 9px;
+    box-shadow: 0 8px 26px rgba(0, 0, 0, 0.30);
+    color: #dedede;
 }
-.session-footer {
-    background-color: rgba(25, 29, 34, 0.94);
-    border: 1px solid #50565e;
-    border-radius: 8px;
-    padding: 5px 12px;
+
+frame.widget-clock.desktop-clock,
+frame.widget-clock.desktop-clock > * {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+    color: #f0f0f0;
 }
-.widget-clock {
-    background-color: rgba(25, 29, 34, 0.94);
-    font-size: 24px;
-    padding: 8px 20px;
+frame.widget-clock.desktop-clock {
+    padding: 0;
+    font-size: 20px;
+    text-shadow: 0 1px 5px #000000;
+}
+
+box.desktop-bar {
+    background-color: #202020;
+    background-image: none;
+    border-top: 1px solid #414141;
+    color: #dddddd;
+    box-shadow: none;
+}
+box.session-footer {
+    background-color: transparent;
+    background-image: none;
+    border: none;
+    box-shadow: none;
+}
+
+.login-panel label,
+.desktop-bar label {
+    color: #dedede;
+}
+
+/* GTK4 ComboBoxText has an inner button; style the actual controls. */
+.login-panel button,
+.desktop-bar button,
+.login-panel entry,
+.login-panel passwordentry,
+.desktop-bar entry {
+    background-color: #272727;
+    background-image: none;
+    color: #dedede;
+    border: 1px solid #454545;
+    border-radius: 5px;
+    box-shadow: none;
+    text-shadow: none;
+    min-height: 28px;
+    padding: 4px 10px;
 }
 .login-panel button.suggested-action {
-    background-color: #3b4149;
-    color: #f0f0f0;
-    border-color: #747b85;
+    background-color: #353535;
+    background-image: none;
+    color: #f2f2f2;
+    border-color: #626262;
 }
-.login-panel button.suggested-action:hover {
-    background-color: #505862;
+.login-panel button:hover,
+.desktop-bar button:hover {
+    background-color: #3a3a3a;
+    background-image: none;
+    color: #f5f5f5;
+}
+.login-panel button:active,
+.desktop-bar button:active {
+    background-color: #454545;
+    background-image: none;
+}
+.login-panel entry:focus-within,
+.login-panel passwordentry:focus-within,
+.login-panel button:focus-visible,
+.desktop-bar button:focus-visible {
+    border-color: #49839a;
+    outline: none;
+    box-shadow: none;
+}
+.login-panel button:disabled,
+.login-panel entry:disabled,
+.desktop-bar button:disabled {
+    background-color: #252525;
+    background-image: none;
+    color: #a0a0a0;
+    border-color: #3a3a3a;
+    opacity: 1;
+}
+.login-panel combobox:disabled,
+.desktop-bar combobox:disabled {
+    opacity: 1;
+}
+.desktop-bar button.power-action {
+    background-color: #272727;
+    background-image: none;
+    color: #dedede;
+    border-color: #454545;
+}
+.desktop-bar button.power-action:hover {
+    background-color: #414141;
+    background-image: none;
+    color: #ffffff;
 }

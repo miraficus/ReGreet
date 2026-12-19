@@ -18,7 +18,7 @@ reboot = ["systemctl", "reboot"]
 poweroff = ["systemctl", "poweroff"]
 
 [widget.clock]
-format = "%H:%M%n%A, %d. %m. %Y"
+format = '<span size="xx-large">%H:%M</span>%n<span size="small">%A, %d. %m. %Y</span>'
 resolution = "500ms"
 timezone = "Europe/Prague"
 locale = "cs_CZ"
