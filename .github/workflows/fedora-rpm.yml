@@ -22,7 +22,7 @@ jobs:
           set -euo pipefail
           topdir="$PWD/rpmbuild"
           mkdir -p "$topdir"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
-          git archive --format=tar.gz --prefix=ReGreet-0.5.0/ HEAD > "$topdir/SOURCES/ReGreet-0.5.0.tar.gz"
+          git -c safe.directory="$PWD" archive --format=tar.gz --prefix=ReGreet-0.5.0/ HEAD > "$topdir/SOURCES/ReGreet-0.5.0.tar.gz"
           rpmbuild -bb packaging/regreet-miraficus.spec --define "_topdir $topdir" --define "build_release 1.$GITHUB_RUN_NUMBER"
           rpm -qpl "$topdir"/RPMS/x86_64/*.rpm
       - uses: actions/upload-artifact@v4
