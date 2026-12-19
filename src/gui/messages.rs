@@ -48,6 +48,8 @@ pub enum InputMsg {
         input: String,
         info: UserSessInfo,
     },
+    /// Request the initial PAM prompt without a user clicking Login.
+    AutoPrompt(UserSessInfo),
     /// Cancel the login request
     Cancel,
     /// The current user was changed in the GUI.

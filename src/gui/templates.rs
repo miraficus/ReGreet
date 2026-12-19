@@ -45,7 +45,9 @@ impl WidgetTemplate for Ui {
                 set_halign: gtk::Align::Center,
                 set_valign: gtk::Align::Center,
                 add_css_class: "background",
+                add_css_class: "login-panel",
 
+                #[name = "login_grid"]
                 gtk::Grid {
                     set_column_spacing: 15,
                     set_margin_bottom: 15,
@@ -152,6 +154,20 @@ impl WidgetTemplate for Ui {
                         },
                     },
                 },
+            },
+
+            /// Optional independent session picker in the bottom-left corner.
+            #[name = "session_footer"]
+            add_overlay = &gtk::Box {
+                set_orientation: gtk::Orientation::Horizontal,
+                set_halign: gtk::Align::Start,
+                set_valign: gtk::Align::End,
+                set_margin_start: 16,
+                set_margin_bottom: 16,
+                set_spacing: 8,
+                set_visible: false,
+                add_css_class: "session-footer",
+                add_css_class: "background",
             },
 
             /// Clock widget

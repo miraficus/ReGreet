@@ -130,6 +130,10 @@ pub struct Config {
     #[serde(default)]
     skip_selection: bool,
 
+    /// Separate session picker and automatically request the first PAM prompt.
+    #[serde(default)]
+    desktop_layout: bool,
+
     #[serde(default)]
     appearance: AppearanceSettings,
 
@@ -185,6 +189,10 @@ impl Config {
     }
 
     pub fn skip_selection(&self) -> bool {
-        self.skip_selection
+        self.skip_selection && !self.desktop_layout
+    }
+
+    pub fn desktop_layout(&self) -> bool {
+        self.desktop_layout
     }
 }

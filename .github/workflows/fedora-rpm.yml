@@ -1,0 +1,32 @@
+name: Fedora 45 RPM
+
+on:
+  push:
+    branches: [main, desktop-login]
+  workflow_dispatch:
+
+permissions:
+  contents: read
+
+jobs:
+  rpm:
+    runs-on: ubuntu-latest
+    container: fedora:45
+    steps:
+      - name: Install build dependencies
+        run: dnf -y install git gcc rust cargo rustfmt gtk4-devel gettext gettext-devel pkgconf-pkg-config rpm-build tar gzip glycin-devel glycin-gtk4-devel
+      - uses: actions/checkout@v4
+      - name: Build RPM
+        shell: bash
+        run: |
+          set -euo pipefail
+          topdir="$PWD/rpmbuild"
+          mkdir -p "$topdir"/{BUILD,BUILDROOT,RPMS,SOURCES,SPECS,SRPMS}
+          git archive --format=tar.gz --prefix=ReGreet-0.5.0/ HEAD > "$topdir/SOURCES/ReGreet-0.5.0.tar.gz"
+          rpmbuild -bb packaging/regreet-miraficus.spec --define "_topdir $topdir" --define "build_release 1.$GITHUB_RUN_NUMBER"
+          rpm -qpl "$topdir"/RPMS/x86_64/*.rpm
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regreet-miraficus-fedora45-x86_64
+          path: rpmbuild/RPMS/x86_64/*.rpm
+          if-no-files-found: error

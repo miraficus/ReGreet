@@ -505,3 +505,12 @@ attribution purposes. A full list of contributors is available on the
 A copy of the GPL-3.0-or-later license is placed in [LICENSE](./LICENSE), to
 signify that it constitutes the majority of the codebase, and for compatibility
 with GitHub.
+
+
+## Miraficus fork: desktop layout and Czech
+
+Set `desktop_layout = true` at the top level of `regreet.toml` to move the session picker to the bottom-left. On startup ReGreet requests the PAM prompt for the selected user, without submitting credentials. The selector remains available for changing installed desktop sessions while a password or other input is requested. Cancel lets you choose another user; click Login to begin authentication for that user. A passwordless or non-interactive automatic attempt is cancelled and requires a deliberate Login click. This option takes precedence over `skip_selection`; the classic layout remains the default.
+
+The Czech catalog is included. Set `LANG=cs_CZ.UTF-8` in the greeter process environment. Example GTK/clock settings and optional CSS are in `examples/`.
+
+The Fedora 45 RPM workflow produces a side-by-side binary `/usr/bin/regreet-miraficus` rather than replacing your existing greeter. Download the RPM artifact from Actions, install with `sudo dnf install ./regreet-miraficus-*.rpm`, and test `LANG=cs_CZ.UTF-8 regreet-miraficus --demo` before changing the greetd command. The demo asks for OTP `0248`, then password `pass`. To enable it in greetd, back up your config and replace the executable `regreet` with `regreet-miraficus` in your existing compositor command; existing log/cache directories and user permissions are reused. The package does not change configuration files or restart greetd.

@@ -1,0 +1,26 @@
+/* Optional GTK4 stylesheet; copy to /etc/greetd/regreet.css. */
+.login-panel {
+    background-color: rgba(25, 29, 34, 0.94);
+    border-radius: 12px;
+    border: 1px solid #50565e;
+    color: #e7e9eb;
+}
+.session-footer {
+    background-color: rgba(25, 29, 34, 0.94);
+    border: 1px solid #50565e;
+    border-radius: 8px;
+    padding: 5px 12px;
+}
+.widget-clock {
+    background-color: rgba(25, 29, 34, 0.94);
+    font-size: 24px;
+    padding: 8px 20px;
+}
+.login-panel button.suggested-action {
+    background-color: #3b4149;
+    color: #f0f0f0;
+    border-color: #747b85;
+}
+.login-panel button.suggested-action:hover {
+    background-color: #505862;
+}

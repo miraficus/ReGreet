@@ -63,3 +63,12 @@ msgstr ""
 #: src/config.rs:125
 msgid "Welcome back!"
 msgstr ""
+
+msgid "Select Login to continue"
+msgstr ""
+
+msgid "Invalid session command"
+msgstr ""
+
+msgid "Failed to start session"
+msgstr ""

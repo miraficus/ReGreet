@@ -60,6 +60,8 @@ pub(super) struct Updates {
     pub(super) input_prompt: String,
     /// Whether the user is currently entering a secret, something visible or nothing
     pub(super) input_mode: InputMode,
+    /// An auth exchange is active (including non-interactive PAM messages).
+    pub(super) auth_active: bool,
     /// ID of the active session
     pub(super) active_session_id: Option<String>,
     /// Time that is displayed
@@ -103,6 +105,8 @@ pub struct Greeter {
     pub(super) clock: Controller<Clock>,
     /// Has the first click of the login button been handled previously?
     first_login_handled: bool,
+    /// The automatic request must not launch a session without explicit interaction.
+    pub(super) automatic_prompt: bool,
 }
 
 impl Greeter {
@@ -117,6 +121,7 @@ impl Greeter {
             manual_user_mode: false,
             manual_sess_mode: false,
             input_mode: InputMode::None,
+            auth_active: false,
             input_prompt: String::new(),
             active_session_id: None,
             tracker: 0,
@@ -145,6 +150,7 @@ impl Greeter {
             demo,
             clock,
             first_login_handled: false,
+            automatic_prompt: false,
         }
     }
 
@@ -242,6 +248,8 @@ impl Greeter {
         };
         self.updates.set_input(String::new());
         self.updates.set_input_mode(InputMode::None);
+        self.updates.set_auth_active(false);
+        self.automatic_prompt = false;
     }
 
     /// Create a greetd session, i.e. start a login attempt for the current user.
@@ -261,7 +269,7 @@ impl Greeter {
                 // This must be an invalid command.
                 self.display_error(
                     sender,
-                    "Invalid session command",
+                    &gettext("Invalid session command"),
                     &format!("Invalid session command: {}", info.sess_text),
                 );
                 return;
@@ -269,6 +277,7 @@ impl Greeter {
             debug!("Manually entered session command is parsable");
         };
 
+        self.updates.set_auth_active(true);
         info!("Creating session for user: {username}");
 
         // Create a session for the current user.
@@ -304,7 +313,12 @@ impl Greeter {
     ) {
         match response {
             Response::Success => {
-                if self.config.skip_selection() && !self.first_login_handled {
+                if self.automatic_prompt {
+                    // A passwordless account or non-interactive PAM method must not log in
+                    // just because the greeter was opened. Require a deliberate Login click.
+                    self.cancel_click_handler().await;
+                    self.display_info(sender, &gettext("Select Login to continue"), "Automatic authentication completed without input");
+                } else if self.config.skip_selection() && !self.first_login_handled {
                     // This happens when the last logged-in user has no password or any other auth
                     // set. Since the login button is auto-clicked, it would've otherwise logged
                     // them in without any possibility of changing the user or session!
@@ -404,7 +418,7 @@ impl Greeter {
                 );
 
                 // In case this is an authentication error (e.g. wrong password), the session should be cancelled.
-                if let ErrorType::AuthError = error_type {
+                if self.config.desktop_layout() || matches!(error_type, ErrorType::AuthError) {
                     self.cancel_click_handler().await
                 }
                 return;
@@ -437,7 +451,8 @@ impl Greeter {
             return;
         };
 
-        if let Some(last_session) = self.cache.get_last_session(&username) {
+        if let Some(last_session) = self.cache.get_last_session(&username)
+            .filter(|session| !self.config.desktop_layout() || self.sys_util.get_sessions().contains_key(*session)) {
             // Set the last session used by this user in the session combo box.
             self.updates
                 .set_active_session_id(Some(last_session.to_string()));
@@ -475,6 +490,12 @@ impl Greeter {
             }
         };
         self.first_login_handled = true;
+    }
+
+    /// Start PAM without submitting a password or automatically launching a desktop.
+    pub(super) async fn request_initial_prompt(&mut self, sender: &AsyncComponentSender<Self>) {
+        self.automatic_prompt = true;
+        self.create_session(sender).await;
     }
 
     /// Send the entered input for logging in.
@@ -536,7 +557,7 @@ impl Greeter {
                 // This must be an invalid command.
                 self.display_error(
                     sender,
-                    "Invalid session command",
+                    &gettext("Invalid session command"),
                     &format!("Invalid session command: {}", info.sess_text),
                 );
                 (None, None)
@@ -583,7 +604,10 @@ impl Greeter {
         let (session, info) = if let (session, Some(info)) = self.get_current_session_info(sender) {
             (session, info)
         } else {
-            // Error handling should be inside `get_current_session_info`, so simply return.
+            // Reset the desktop layout to allow correcting an invalid session.
+            if self.config.desktop_layout() {
+                self.cancel_click_handler().await;
+            }
             return;
         };
 
@@ -639,7 +663,7 @@ impl Greeter {
                 self.cancel_click_handler().await;
                 self.display_error(
                     sender,
-                    "Failed to start session",
+                    &gettext("Failed to start session"),
                     &format!("Failed to start session; error: {description}"),
                 );
             }

@@ -1,0 +1,24 @@
+# Copy to /etc/greetd/regreet.toml after backing up your current configuration.
+desktop_layout = true
+skip_selection = false
+
+[GTK]
+application_prefer_dark_theme = true
+theme_name = "Breeze-Dark"
+icon_theme_name = "kora-grey"
+cursor_theme_name = "breeze_cursors"
+font_name = "JetBrains Mono 10"
+
+[background]
+path = "/usr/share/backgrounds/fuji/default/fuji.jpg"
+fit = "Cover"
+
+[commands]
+reboot = ["systemctl", "reboot"]
+poweroff = ["systemctl", "poweroff"]
+
+[widget.clock]
+format = "%H:%M%n%A, %d. %m. %Y"
+resolution = "500ms"
+timezone = "Europe/Prague"
+locale = "cs_CZ"

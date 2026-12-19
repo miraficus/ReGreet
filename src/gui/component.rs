@@ -193,15 +193,17 @@ impl AsyncComponent for Greeter {
                 #[template_child]
                 session_label {
                     #[track(model.updates.changed(Updates::input_mode()))]
-                    set_visible: !model.updates.is_input(),
+                    set_visible: model.config.desktop_layout() || !model.updates.is_input(),
                 },
                 #[template_child]
                 usernames_box {
                     #[track(
                         model.updates.changed(Updates::manual_user_mode())
                         || model.updates.changed(Updates::input_mode())
+                        || model.updates.changed(Updates::auth_active())
                     )]
-                    set_sensitive: !model.updates.manual_user_mode && !model.updates.is_input(),
+                    set_sensitive: !model.updates.manual_user_mode && !model.updates.is_input()
+                        && (!model.config.desktop_layout() || !model.updates.auth_active),
                     #[track(model.updates.changed(Updates::manual_user_mode()))]
                     set_visible: !model.updates.manual_user_mode,
                     connect_changed[
@@ -220,8 +222,10 @@ impl AsyncComponent for Greeter {
                     #[track(
                         model.updates.changed(Updates::manual_user_mode())
                         || model.updates.changed(Updates::input_mode())
+                        || model.updates.changed(Updates::auth_active())
                     )]
-                    set_sensitive: model.updates.manual_user_mode && !model.updates.is_input(),
+                    set_sensitive: model.updates.manual_user_mode && !model.updates.is_input()
+                        && (!model.config.desktop_layout() || !model.updates.auth_active),
                     #[track(model.updates.changed(Updates::manual_user_mode()))]
                     set_visible: model.updates.manual_user_mode,
                 },
@@ -231,7 +235,9 @@ impl AsyncComponent for Greeter {
                         model.updates.changed(Updates::manual_sess_mode())
                         || model.updates.changed(Updates::input_mode())
                     )]
-                    set_visible: !model.updates.manual_sess_mode && !model.updates.is_input(),
+                    set_visible: !model.updates.manual_sess_mode && (model.config.desktop_layout() || !model.updates.is_input()),
+                    #[track(model.updates.changed(Updates::auth_active()) || model.updates.changed(Updates::input_mode()))]
+                    set_sensitive: !model.config.desktop_layout() || !model.updates.auth_active || model.updates.is_input(),
                     #[track(model.updates.changed(Updates::active_session_id()))]
                     set_active_id: model.updates.active_session_id.as_deref(),
                 },
@@ -241,7 +247,9 @@ impl AsyncComponent for Greeter {
                         model.updates.changed(Updates::manual_sess_mode())
                         || model.updates.changed(Updates::input_mode())
                     )]
-                    set_visible: model.updates.manual_sess_mode && !model.updates.is_input(),
+                    set_visible: model.updates.manual_sess_mode && (model.config.desktop_layout() || !model.updates.is_input()),
+                    #[track(model.updates.changed(Updates::auth_active()))]
+                    set_sensitive: !model.config.desktop_layout() || !model.updates.auth_active,
                 },
                 #[template_child]
                 input_label {
@@ -304,14 +312,16 @@ impl AsyncComponent for Greeter {
                 },
                 #[template_child]
                 user_toggle {
-                    #[track(model.updates.changed(Updates::input_mode()))]
-                    set_sensitive: !model.updates.is_input(),
+                    #[track(model.updates.changed(Updates::input_mode()) || model.updates.changed(Updates::auth_active()))]
+                    set_sensitive: !model.updates.is_input() && (!model.config.desktop_layout() || !model.updates.auth_active),
                     connect_clicked => Self::Input::ToggleManualUser,
                 },
                 #[template_child]
                 sess_toggle {
                     #[track(model.updates.changed(Updates::input_mode()))]
-                    set_visible: !model.updates.is_input(),
+                    set_visible: model.config.desktop_layout() || !model.updates.is_input(),
+                    #[track(model.updates.changed(Updates::auth_active()))]
+                    set_sensitive: !model.config.desktop_layout() || !model.updates.auth_active,
                     connect_clicked => Self::Input::ToggleManualSess,
                 },
                 #[template_child]
@@ -322,6 +332,8 @@ impl AsyncComponent for Greeter {
                 },
                 #[template_child]
                 login_button {
+                    #[track(model.updates.changed(Updates::auth_active()) || model.updates.changed(Updates::input_mode()))]
+                    set_sensitive: !model.config.desktop_layout() || !model.updates.auth_active || model.updates.is_input(),
                     #[track(
                         model.updates.changed(Updates::input_mode())
                         && !model.updates.is_input()
@@ -430,6 +442,20 @@ impl AsyncComponent for Greeter {
         // For some reason, the GTK settings are reset when changing monitors, so apply them after
         // full-screening.
         setup_settings(&model, &root);
+        if model.config.desktop_layout() {
+            // Reparent the existing selector widgets so both layouts share exactly
+            // the same session discovery and selection logic.
+            widgets.ui.login_grid.remove(&widgets.ui.session_label);
+            widgets.ui.login_grid.remove(&widgets.ui.sessions_box);
+            widgets.ui.login_grid.remove(&widgets.ui.session_entry);
+            widgets.ui.login_grid.remove(&widgets.ui.sess_toggle);
+            widgets.ui.session_footer.append(&widgets.ui.session_label);
+            widgets.ui.session_footer.append(&widgets.ui.sessions_box);
+            widgets.ui.session_footer.append(&widgets.ui.session_entry);
+            widgets.ui.session_footer.append(&widgets.ui.sess_toggle);
+            widgets.ui.session_label.set_width_request(-1);
+            widgets.ui.session_footer.set_visible(true);
+        }
         setup_users_sessions(&model, &widgets);
         setup_background(&model, &widgets).await;
 
@@ -447,7 +473,25 @@ impl AsyncComponent for Greeter {
         // Set the default behaviour of pressing the Return key to act like the login button.
         root.set_default_widget(Some(&widgets.ui.login_button));
 
-        if let Some(user) = model.cache.get_last_user() {
+        if model.config.desktop_layout() {
+            let mut info = UserSessInfo::extract(
+                &widgets.ui.usernames_box,
+                &widgets.ui.username_entry,
+                &widgets.ui.sessions_box,
+                &widgets.ui.session_entry,
+            );
+            if let Some(user) = info.user_id.as_ref() {
+                let cached = model.cache.get_last_session(user.as_str()).filter(|session| model.sys_util.get_sessions().contains_key(*session));
+                if let Some(session) = cached {
+                    info.sess_id = Some(session.into());
+                } else if info.sess_id.is_none() {
+                    info.sess_id = model.sys_util.get_sessions().keys().min().map(|session| GString::from(session.as_str()));
+                }
+                widgets.ui.sessions_box.set_active_id(info.sess_id.as_deref());
+                // The user-change event queued by setup_users_sessions runs first.
+                sender.input(Self::Input::AutoPrompt(info));
+            }
+        } else if let Some(user) = model.cache.get_last_user() {
             if model.config.skip_selection() && model.cache.has_last_session(user) {
                 debug!("Skipping user & session selection and using those from the cache");
                 // Queue up a login event after the Self::Input::UserChanged that will be fired by
@@ -487,21 +531,46 @@ impl AsyncComponent for Greeter {
         self.updates.reset();
 
         match msg {
-            Self::Input::Login { input, info } => {
+            Self::Input::Login { input, mut info } => {
+                if self.config.desktop_layout() && self.updates.auth_active {
+                    if !self.updates.is_input() {
+                        return;
+                    }
+                    // Only the desktop selection can change during an auth exchange.
+                    // Keep the user for whom PAM was actually initiated.
+                    if let Some(original) = &self.sess_info {
+                        info.user_id = original.user_id.clone();
+                        info.user_text = original.user_text.clone();
+                    }
+                }
+                self.automatic_prompt = false;
                 self.sess_info = Some(info);
                 self.login_click_handler(&sender, input).await
             }
+            Self::Input::AutoPrompt(info) => {
+                if !self.updates.auth_active {
+                    self.sess_info = Some(info);
+                    self.request_initial_prompt(&sender).await;
+                }
+            }
             Self::Input::Cancel => self.cancel_click_handler().await,
             Self::Input::UserChanged(info) => {
+                if self.config.desktop_layout() && self.updates.auth_active {
+                    return;
+                }
                 self.sess_info = Some(info);
                 self.user_change_handler();
             }
-            Self::Input::ToggleManualUser => self
-                .updates
-                .set_manual_user_mode(!self.updates.manual_user_mode),
-            Self::Input::ToggleManualSess => self
-                .updates
-                .set_manual_sess_mode(!self.updates.manual_sess_mode),
+            Self::Input::ToggleManualUser => {
+                if !self.config.desktop_layout() || !self.updates.auth_active {
+                    self.updates.set_manual_user_mode(!self.updates.manual_user_mode);
+                }
+            }
+            Self::Input::ToggleManualSess => {
+                if !self.config.desktop_layout() || !self.updates.auth_active {
+                    self.updates.set_manual_sess_mode(!self.updates.manual_sess_mode);
+                }
+            }
             Self::Input::Reboot => self.reboot_click_handler(&sender),
             Self::Input::PowerOff => self.poweroff_click_handler(&sender),
         }

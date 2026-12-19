@@ -5,6 +5,10 @@
 # Whether to skip asking for username and session, and use the last used ones.
 skip_selection = false
 
+# Desktop layout: separate the session chooser from the login form and request
+# the first PAM prompt automatically. Takes precedence over skip_selection.
+desktop_layout = false
+
 [background]
 # Path to the background image/video
 path = "/usr/share/backgrounds/greeter.jpg"
