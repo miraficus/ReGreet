@@ -5,7 +5,9 @@ SPDX-FileCopyrightText: 2022 The ReGreet Authors
 SPDX-License-Identifier: GPL-3.0-or-later AND MIT
 -->
 
-# ReGreet
+# ReGreet — Qt6 experimental branch
+
+> **Demo-only preview:** the Qt frontend is in [qt6/](qt6/README.md). Never configure greetd to use this prototype. The main branch contains the working GTK version; screenshots and most instructions below describe GTK, not the experimental preview. See the [Qt6 Fedora 45 workflow](https://github.com/miraficus/ReGreet/actions/workflows/qt6-rpm.yml) for the separate demo RPM.
 
 A clean and customizable GTK-based
 [greetd](https://git.sr.ht/~kennylevinsen/greetd) greeter written in Rust using

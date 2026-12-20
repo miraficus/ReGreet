@@ -1,0 +1,37 @@
+# Experimental Qt 6 / QML preview
+
+This is the first **demo-only** Qt 6 frontend on the `qt6` branch. The GTK/Rust code and its real greetd client remain available in the repository unchanged. The Qt launcher deliberately refuses invocation without `--demo`; it does not read the greetd socket, request PAM authentication, start a desktop, or run system power commands. Do not select it in `/etc/greetd/config.toml`.
+
+## Build and preview
+
+On Fedora, install build dependencies:
+
+```sh
+sudo dnf install cmake gcc-c++ qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtwayland
+cmake -S qt6 -B build-qt -DCMAKE_BUILD_TYPE=Release
+cmake --build build-qt -j
+./build-qt/regreet-miraficus-qt --demo --locale cs_CZ --background /usr/share/backgrounds/fuji/default/fuji.jpg
+```
+
+Use `--windowed` for a normal desktop window; omit the background option for a neutral dark background. Use `--locale en_US` to preview English. If JetBrains Mono is available it is used. The first demo code is **0248**, followed by **pass**. Session/user selections and power confirmations are simulations.
+
+A separate Fedora 45 RPM workflow builds `regreet-miraficus-qt`, leaving the GTK package and its config untouched.
+
+## Checks
+
+```sh
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software ./build-qt/regreet-miraficus-qt --demo --locale cs_CZ --smoke-test
+QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software ./build-qt/regreet-miraficus-qt --demo --locale en_US --smoke-test
+```
+
+These check QML load, consecutive keyboard input, replacement, backspace, demo OTP/password and authentication failure. Actual Wayland rendering and input still need manual testing.
+
+## Porting roadmap
+
+1. Extract the toolkit-independent Rust logic from `src/client.rs`, `src/sysutil.rs`, cache/config and the authentication controller; preserve protocol and security semantics.
+2. Connect those Rust components through a CXX-Qt QObject bridge or another reviewed Rust/Qt interface. The temporary Qt C++ launcher currently only loads the QML preview.
+3. Add existing TOML options, user/session discovery, logind capability checks, translations from the existing catalogs and real monitor handling.
+4. Evaluate sandboxed Glycin decoding (without its GDK texture adapter), Qt's SVG/image plugins, timeout and background failure behavior.
+5. Test real greetd authentication including multi-step prompts, cancellation, errors, locked users, session changes, monitors and compositor restarts. Enable real mode only after these tests.
+
+The interface uses Qt Quick Controls Basic with a neutral Monochrome palette rather than depending on a running Plasma session. Existing GTK CSS does not apply to QML. The supplied screenshots in the root README depict the GTK version, not this preview.

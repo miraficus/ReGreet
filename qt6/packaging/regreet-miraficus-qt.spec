@@ -1,0 +1,52 @@
+Name:           regreet-miraficus-qt
+Version:        0.1.0
+Release:        1%{?dist}
+Summary:        Experimental Qt6/QML ReGreet preview (demo only)
+License:        GPL-3.0-or-later
+URL:            https://github.com/miraficus/ReGreet/tree/qt6
+Source0:        %{name}-%{version}.tar.gz
+
+BuildRequires:  cmake
+BuildRequires:  cmake-rpm-macros
+BuildRequires:  gcc-c++
+BuildRequires:  qt6-qtbase-devel
+BuildRequires:  qt6-qtdeclarative-devel
+BuildRequires:  qt6-qtdeclarative
+Requires:       qt6-qtdeclarative
+Requires:       qt6-qtwayland
+Recommends:     qt6-qtsvg
+Recommends:     kf6-kimageformats
+
+%description
+Independent Qt6 and QML preview of the Miraficus greeter. Demo only.
+Does not connect to greetd, launch sessions or perform power actions.
+No system configuration is modified by this package.
+
+%prep
+%autosetup
+
+%build
+%cmake
+%cmake_build
+
+%install
+%cmake_install
+
+%check
+export QT_QPA_PLATFORM=offscreen
+export QT_QUICK_BACKEND=software
+%{_vpath_builddir}/regreet-miraficus-qt --demo --locale cs_CZ --smoke-test
+%{_vpath_builddir}/regreet-miraficus-qt --demo --locale en_US --smoke-test
+# The preview must refuse a real login invocation.
+if %{_vpath_builddir}/regreet-miraficus-qt; then
+    echo "Demo-only guard failed"
+    exit 1
+fi
+
+%files
+%license LICENSE
+%{_bindir}/regreet-miraficus-qt
+
+%changelog
+* Sun Dec 20 2026 Miraficus <miraficus@users.noreply.github.com> - 0.1.0-1
+- Initial demo-only Qt6 QML prototype
