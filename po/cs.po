@@ -55,3 +55,24 @@ msgstr "Neplatný příkaz prostředí"
 
 msgid "Failed to start session"
 msgstr "Prostředí se nepodařilo spustit"
+
+msgid "Suspend"
+msgstr "Uspat"
+
+msgid "Hibernate"
+msgstr "Hibernovat"
+
+msgid "Hybrid Sleep"
+msgstr "Hybridní spánek"
+
+msgid "Firmware Setup"
+msgstr "Nastavení UEFI"
+
+msgid "Confirm power action"
+msgstr "Opravdu provést tuto akci?"
+
+msgid "Demo mode: no power action was performed"
+msgstr "Zkušební režim: akce napájení nebyla provedena"
+
+msgid "Power action failed"
+msgstr "Akce napájení se nezdařila"

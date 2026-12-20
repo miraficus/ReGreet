@@ -112,3 +112,16 @@ box.session-footer {
     background-image: none;
     color: #ffffff;
 }
+
+/* Match the confirmation popup to the monochrome footer. */
+popover.power-confirmation > contents {
+    background-color: #202020;
+    background-image: none;
+    border: 1px solid #444444;
+    border-radius: 6px;
+    color: #dedede;
+}
+popover.power-confirmation > arrow {
+    background-color: #202020;
+    border-color: #444444;
+}

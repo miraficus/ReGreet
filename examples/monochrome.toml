@@ -22,3 +22,14 @@ format = '<span size="xx-large">%H:%M</span>%n<span size="small">%A, %d. %m. %Y<
 resolution = "500ms"
 timezone = "Europe/Prague"
 locale = "cs_CZ"
+
+[widget.power]
+# Extra actions in the desktop footer (only if logind reports support).
+extended = true
+# Confirm power actions before executing them.
+confirm = true
+suspend = true
+hibernate = true
+hybrid_sleep = true
+# Reboot directly into UEFI settings, if supported.
+firmware_setup = true

@@ -89,3 +89,14 @@ justification = "center"
 # halign can be "left", "right", "start", "end", "center", or "fill". By default, "center" is used.
 valign = "top"
 halign = "center"
+
+[widget.power]
+# Extra actions in the desktop footer (only if logind reports support).
+extended = true
+# Confirm power actions before executing them.
+confirm = true
+suspend = true
+hibernate = true
+hybrid_sleep = true
+# Reboot directly into UEFI settings, if supported.
+firmware_setup = false

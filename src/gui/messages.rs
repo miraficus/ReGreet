@@ -5,6 +5,7 @@
 //! Message definitions for communication between the view and the model
 
 use educe::Educe;
+use gettextrs::gettext;
 use greetd_ipc::Response;
 use relm4::gtk::{ComboBoxText, Entry, glib::GString, prelude::*};
 
@@ -58,8 +59,52 @@ pub enum InputMsg {
     ToggleManualUser,
     /// Toggle manual entry of session.
     ToggleManualSess,
+    PowerAction(PowerAction),
+}
+
+/// Supported power actions; commands are never taken from editable UI text.
+#[derive(Clone, Copy, Debug, PartialEq, Eq)]
+pub enum PowerAction {
+    Suspend,
+    Hibernate,
+    HybridSleep,
+    FirmwareSetup,
     Reboot,
     PowerOff,
+}
+
+impl PowerAction {
+    pub(super) fn label(self) -> String {
+        match self {
+            Self::Suspend => gettext("Suspend"),
+            Self::Hibernate => gettext("Hibernate"),
+            Self::HybridSleep => gettext("Hybrid Sleep"),
+            Self::FirmwareSetup => gettext("Firmware Setup"),
+            Self::Reboot => gettext("Reboot"),
+            Self::PowerOff => gettext("Power Off"),
+        }
+    }
+
+    pub(super) fn capability(self) -> Option<&'static str> {
+        match self {
+            Self::Suspend => Some("CanSuspend"),
+            Self::Hibernate => Some("CanHibernate"),
+            Self::HybridSleep => Some("CanHybridSleep"),
+            Self::FirmwareSetup => Some("CanRebootToFirmwareSetup"),
+            Self::Reboot | Self::PowerOff => None,
+        }
+    }
+
+    pub(super) fn systemctl_args(self) -> &'static [&'static str] {
+        match self {
+            Self::Suspend => &["suspend"],
+            Self::Hibernate => &["hibernate"],
+            Self::HybridSleep => &["hybrid-sleep"],
+            Self::FirmwareSetup => &["reboot", "--firmware-setup"],
+            Self::Reboot => &["reboot"],
+            Self::PowerOff => &["poweroff"],
+        }
+    }
 }
 
 #[derive(Debug)]
@@ -67,6 +112,8 @@ pub enum InputMsg {
 pub enum CommandMsg {
     /// Clear the notification
     ClearNotif(u32),
+    /// Completion of an asynchronous system command.
+    PowerCommandFinished(Result<(), String>),
     /// Handle a response received from greetd
     HandleGreetdResponse(Response),
     /// Notify the greeter that a monitor was removed.

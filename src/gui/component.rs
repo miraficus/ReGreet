@@ -5,6 +5,9 @@
 //! Setup for using the greeter as a Relm4 component
 
 use std::path::PathBuf;
+use std::time::Duration;
+
+use gettextrs::gettext;
 
 use relm4::{
     AsyncComponentSender,
@@ -14,9 +17,9 @@ use relm4::{
 };
 use tracing::{debug, info, warn};
 
-use crate::config::BgFit;
+use crate::config::{BgFit, PowerMenuConfig};
 
-use super::messages::{CommandMsg, InputMsg, UserSessInfo};
+use super::messages::{CommandMsg, InputMsg, PowerAction, UserSessInfo};
 use super::model::{Greeter, InputMode, Updates};
 use super::templates::Ui;
 
@@ -154,6 +157,121 @@ async fn setup_background(model: &Greeter, widgets: &GreeterWidgets) {
         media.play();
         widgets.ui.background.set_paintable(Some(&media));
     };
+}
+
+/// Ask logind which extra power actions are permitted and supported.
+async fn available_power_actions(config: &PowerMenuConfig, demo: bool) -> Vec<PowerAction> {
+    if !config.extended {
+        return Vec::new();
+    }
+    let candidates: Vec<PowerAction> = [
+        (config.suspend, PowerAction::Suspend),
+        (config.hibernate, PowerAction::Hibernate),
+        (config.hybrid_sleep, PowerAction::HybridSleep),
+        (config.firmware_setup, PowerAction::FirmwareSetup),
+    ]
+    .into_iter()
+    .filter_map(|(enabled, action)| enabled.then_some(action))
+    .collect();
+
+    if demo || candidates.is_empty() {
+        return candidates;
+    }
+
+    // Do not block opening the login window if logind is unavailable.
+    let probe = tokio::time::timeout(Duration::from_secs(2), async {
+        let connection = zbus::Connection::system().await?;
+        let proxy = zbus::Proxy::new(
+            &connection,
+            "org.freedesktop.login1",
+            "/org/freedesktop/login1",
+            "org.freedesktop.login1.Manager",
+        )
+        .await?;
+        let mut available = Vec::new();
+        for action in candidates {
+            let capability = action.capability().expect("Extra power action has a capability");
+            let result: Result<String, zbus::Error> = proxy.call(capability, &()).await;
+            // "challenge" means additional authentication would be needed. The greeter
+            // has no assumption that a Polkit agent is running, so do not offer it.
+            if matches!(result.as_deref(), Ok("yes")) {
+                available.push(action);
+            } else {
+                debug!("Power action {action:?} unavailable: {result:?}");
+            }
+        }
+        Ok::<_, zbus::Error>(available)
+    })
+    .await;
+    match probe {
+        Ok(Ok(available)) => available,
+        Ok(Err(err)) => {
+            warn!("Could not query logind power capabilities: {err}");
+            Vec::new()
+        }
+        Err(_) => {
+            warn!("Timed out querying logind power capabilities");
+            Vec::new()
+        }
+    }
+}
+
+/// Show a small confirmation popover in the same Wayland window.
+fn connect_power_button(
+    button: &gtk::Button,
+    action: PowerAction,
+    confirm: bool,
+    sender: AsyncComponentSender<Greeter>,
+) {
+    button.connect_clicked(move |button| {
+        if !confirm {
+            sender.input(InputMsg::PowerAction(action));
+            return;
+        }
+
+        let popover = gtk::Popover::new();
+        popover.set_position(gtk::PositionType::Top);
+        popover.set_autohide(true);
+        popover.add_css_class("power-confirmation");
+
+        let content = gtk::Box::new(gtk::Orientation::Vertical, 10);
+        content.set_margin_top(12);
+        content.set_margin_bottom(12);
+        content.set_margin_start(12);
+        content.set_margin_end(12);
+        let prompt = gtk::Label::new(Some(&gettext("Confirm power action")));
+        content.append(&prompt);
+
+        let actions = gtk::Box::new(gtk::Orientation::Horizontal, 8);
+        let cancel = gtk::Button::with_label(&gettext("Cancel"));
+        let proceed = gtk::Button::with_label(&action.label());
+        actions.append(&cancel);
+        actions.append(&proceed);
+        content.append(&actions);
+        popover.set_child(Some(&content));
+        popover.set_parent(button);
+
+        // Weak references avoid retaining the popup after it is dismissed.
+        let weak = popover.downgrade();
+        cancel.connect_clicked(move |_| {
+            if let Some(popover) = weak.upgrade() {
+                popover.popdown();
+            }
+        });
+        let weak = popover.downgrade();
+        let sender = sender.clone();
+        proceed.connect_clicked(move |proceed| {
+            if let Some(popover) = weak.upgrade() {
+                // Prevent a repeated action while the popover is closing.
+                proceed.set_sensitive(false);
+                popover.popdown();
+                sender.input(InputMsg::PowerAction(action));
+            }
+        });
+        popover.connect_closed(|popover| popover.unparent());
+        popover.popup();
+        cancel.grab_focus();
+    });
 }
 
 /// The info required to initialize the greeter
@@ -378,9 +496,9 @@ impl AsyncComponent for Greeter {
                     set_label: model.updates.notif_msg.as_ref().unwrap_or(&"".to_string()),
                 },
                 #[template_child]
-                reboot_button { connect_clicked => Self::Input::Reboot },
+                reboot_button,
                 #[template_child]
-                poweroff_button { connect_clicked => Self::Input::PowerOff },
+                poweroff_button,
             }
         }
     }
@@ -458,7 +576,6 @@ impl AsyncComponent for Greeter {
             widgets.ui.sessions_box.set_width_request(180);
 
             // Put the existing power actions in the same full-width bar.
-            // Their signal handlers are kept intact.
             widgets.ui.bottom_widgets.remove(&widgets.ui.power_actions);
             widgets.ui.desktop_bar.append(&widgets.ui.power_actions);
             widgets.ui.power_actions.set_halign(gtk::Align::End);
@@ -471,6 +588,24 @@ impl AsyncComponent for Greeter {
             widgets.ui.reboot_button.add_css_class("power-action");
             widgets.ui.poweroff_button.add_css_class("power-action");
 
+            // Extra buttons appear before the unchanged restart/shutdown controls.
+            // Each one is offered only when logind reports availability.
+            for action in available_power_actions(&model.config.widget.power, model.demo)
+                .await
+                .into_iter()
+                .rev()
+            {
+                let button = gtk::Button::with_label(&action.label());
+                button.add_css_class("power-action");
+                connect_power_button(
+                    &button,
+                    action,
+                    model.config.widget.power.confirm,
+                    sender.clone(),
+                );
+                widgets.ui.power_actions.prepend(&button);
+            }
+
             // Keep notifications above the desktop bar, rather than behind it.
             widgets.ui.bottom_widgets.set_margin_bottom(76);
             widgets.ui.clock_frame.remove_css_class("background");
@@ -479,6 +614,19 @@ impl AsyncComponent for Greeter {
             widgets.ui.login_panel.remove_css_class("background");
             widgets.ui.desktop_bar.set_visible(true);
         }
+        let confirm_power = model.config.desktop_layout() && model.config.widget.power.confirm;
+        connect_power_button(
+            &widgets.ui.reboot_button,
+            PowerAction::Reboot,
+            confirm_power,
+            sender.clone(),
+        );
+        connect_power_button(
+            &widgets.ui.poweroff_button,
+            PowerAction::PowerOff,
+            confirm_power,
+            sender.clone(),
+        );
         setup_users_sessions(&model, &widgets);
         setup_background(&model, &widgets).await;
 
@@ -594,8 +742,7 @@ impl AsyncComponent for Greeter {
                     self.updates.set_manual_sess_mode(!self.updates.manual_sess_mode);
                 }
             }
-            Self::Input::Reboot => self.reboot_click_handler(&sender),
-            Self::Input::PowerOff => self.poweroff_click_handler(&sender),
+            Self::Input::PowerAction(action) => self.power_action_handler(&sender, action),
         }
     }
 
@@ -615,6 +762,11 @@ impl AsyncComponent for Greeter {
             Self::CommandOutput::ClearNotif(version) => {
                 if self.updates.notif_ver == version {
                     self.updates.set_notif_msg(None);
+                }
+            }
+            Self::CommandOutput::PowerCommandFinished(result) => {
+                if let Err(error) = result {
+                    self.power_command_failed(&sender, &error);
                 }
             }
             Self::CommandOutput::HandleGreetdResponse(response) => {

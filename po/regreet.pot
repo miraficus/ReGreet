@@ -72,3 +72,24 @@ msgstr ""
 
 msgid "Failed to start session"
 msgstr ""
+
+msgid "Suspend"
+msgstr ""
+
+msgid "Hibernate"
+msgstr ""
+
+msgid "Hybrid Sleep"
+msgstr ""
+
+msgid "Firmware Setup"
+msgstr ""
+
+msgid "Confirm power action"
+msgstr ""
+
+msgid "Demo mode: no power action was performed"
+msgstr ""
+
+msgid "Power action failed"
+msgstr ""

@@ -514,3 +514,19 @@ Set `desktop_layout = true` at the top level of `regreet.toml` to move the sessi
 The Czech catalog is included. Set `LANG=cs_CZ.UTF-8` in the greeter process environment. Example GTK/clock settings and optional CSS are in `examples/`.
 
 The Fedora 45 RPM workflow produces a side-by-side binary `/usr/bin/regreet-miraficus` rather than replacing your existing greeter. Download the RPM artifact from Actions, install with `sudo dnf install ./regreet-miraficus-*.rpm`, and test `LANG=cs_CZ.UTF-8 regreet-miraficus --demo` before changing the greetd command. The demo asks for OTP `0248`, then password `pass`. To enable it in greetd, back up your config and replace the executable `regreet` with `regreet-miraficus` in your existing compositor command; existing log/cache directories and user permissions are reused. The package does not change configuration files or restart greetd.
+
+### Desktop power actions
+
+The desktop footer can show Suspend, Hibernate, Hybrid Sleep and (optionally) Firmware Setup alongside Restart and Power Off. Extra actions are only offered if systemd-logind reports that they are supported and permitted without further authentication. A confirmation popover is enabled by default. Existing custom reboot/poweroff commands are respected. In demo mode all enabled options are shown and no power command is executed.
+
+```toml
+[widget.power]
+extended = true
+confirm = true
+suspend = true
+hibernate = true
+hybrid_sleep = true
+firmware_setup = false
+```
+
+Set `firmware_setup = true` to opt in to reboot into UEFI setup; the monochrome example enables it. Classic layout does not show the extra actions and retains its original immediate-action behavior, except that demo mode never runs power commands.

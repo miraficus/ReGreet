@@ -157,6 +157,33 @@ pub struct Config {
 pub struct WidgetConfig {
     #[serde(default)]
     pub(crate) clock: ClockConfig,
+    #[serde(default)]
+    pub(crate) power: PowerMenuConfig,
+}
+
+/// Optional power actions in the desktop footer. Classic layout is unchanged.
+#[derive(Deserialize)]
+#[serde(default)]
+pub struct PowerMenuConfig {
+    pub(crate) extended: bool,
+    pub(crate) confirm: bool,
+    pub(crate) suspend: bool,
+    pub(crate) hibernate: bool,
+    pub(crate) hybrid_sleep: bool,
+    pub(crate) firmware_setup: bool,
+}
+
+impl Default for PowerMenuConfig {
+    fn default() -> Self {
+        Self {
+            extended: true,
+            confirm: true,
+            suspend: true,
+            hibernate: true,
+            hybrid_sleep: true,
+            firmware_setup: false,
+        }
+    }
 }
 
 impl Config {
@@ -206,6 +233,22 @@ mod tests {
         let config: Config = toml::from_str("").unwrap();
         assert!(!config.desktop_layout());
         assert!(!config.skip_selection());
+    }
+
+    #[test]
+    fn power_menu_defaults_and_overrides() {
+        let defaults: Config = toml::from_str("").unwrap();
+        assert!(defaults.widget.power.extended);
+        assert!(defaults.widget.power.confirm);
+        assert!(!defaults.widget.power.firmware_setup);
+        let config: Config = toml::from_str(
+            "[widget.power]\nextended = false\nconfirm = false\nfirmware_setup = true",
+        )
+        .unwrap();
+        assert!(!config.widget.power.extended);
+        assert!(!config.widget.power.confirm);
+        assert!(config.widget.power.firmware_setup);
+        assert!(config.widget.power.suspend);
     }
 
     #[test]

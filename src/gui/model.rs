@@ -28,7 +28,7 @@ use crate::config::Config;
 use crate::sysutil::{SessionInfo, SessionType, SysUtil};
 
 use super::{
-    messages::{CommandMsg, UserSessInfo},
+    messages::{CommandMsg, PowerAction, UserSessInfo},
     widget::clock::Clock,
 };
 
@@ -195,47 +195,62 @@ impl Greeter {
 
     /// Run a command and log any errors in a background thread.
     fn run_cmd(command: &[String], sender: &AsyncComponentSender<Self>) {
-        let mut process = Command::new(&command[0]);
-        process.args(command[1..].iter());
-        // Run the command and check its output in a separate thread, so as to not block the GUI.
-        sender.spawn_command(move |_| match process.output() {
-            Ok(output) => {
-                if !output.status.success() {
-                    if let Ok(err) = std::str::from_utf8(&output.stderr) {
-                        error!("Failed to launch command: {err}")
-                    } else {
-                        error!("Failed to launch command: {:?}", output.stderr)
-                    }
-                }
-            }
-            Err(err) => error!("Failed to launch command: {err}"),
+        let Some((program, args)) = command.split_first() else {
+            sender.oneshot_command(async {
+                CommandMsg::PowerCommandFinished(Err("Empty power command".into()))
+            });
+            return;
+        };
+        let mut process = Command::new(program);
+        process.args(args);
+        sender.oneshot_command(async move {
+            let result = tokio::task::spawn_blocking(move || process.output()).await;
+            let result = match result {
+                Ok(Ok(output)) if output.status.success() => Ok(()),
+                Ok(Ok(output)) => Err(format!(
+                    "{}: {}",
+                    output.status,
+                    String::from_utf8_lossy(&output.stderr)
+                )),
+                Ok(Err(err)) => Err(err.to_string()),
+                Err(err) => Err(err.to_string()),
+            };
+            CommandMsg::PowerCommandFinished(result)
         });
     }
 
-    /// Event handler for clicking the "Reboot" button
-    ///
-    /// This reboots the PC.
-    #[instrument(skip_all)]
-    pub(super) fn reboot_click_handler(&self, sender: &AsyncComponentSender<Self>) {
+    /// Run a confirmed power action. Demo mode never executes any system command.
+    pub(super) fn power_action_handler(
+        &mut self,
+        sender: &AsyncComponentSender<Self>,
+        action: PowerAction,
+    ) {
         if self.demo {
-            info!("demo: skip reboot");
+            self.display_info(
+                sender,
+                &gettext("Demo mode: no power action was performed"),
+                "Demo mode: skipped power action",
+            );
             return;
         }
-        info!("Rebooting");
-        Self::run_cmd(&self.config.get_sys_commands().reboot, sender);
+        info!("Power action: {action:?}");
+        match action {
+            PowerAction::Reboot => Self::run_cmd(&self.config.get_sys_commands().reboot, sender),
+            PowerAction::PowerOff => Self::run_cmd(&self.config.get_sys_commands().poweroff, sender),
+            _ => {
+                let mut command = vec!["systemctl".to_string(), "--no-ask-password".to_string()];
+                command.extend(action.systemctl_args().iter().map(|arg| arg.to_string()));
+                Self::run_cmd(&command, sender);
+            }
+        }
     }
 
-    /// Event handler for clicking the "Power-Off" button
-    ///
-    /// This shuts down the PC.
-    #[instrument(skip_all)]
-    pub(super) fn poweroff_click_handler(&self, sender: &AsyncComponentSender<Self>) {
-        if self.demo {
-            info!("demo: skip shutdown");
-            return;
-        }
-        info!("Shutting down");
-        Self::run_cmd(&self.config.get_sys_commands().poweroff, sender);
+    pub(super) fn power_command_failed(
+        &mut self,
+        sender: &AsyncComponentSender<Self>,
+        error: &str,
+    ) {
+        self.display_error(sender, &gettext("Power action failed"), error);
     }
 
     /// Event handler for clicking the "Cancel" button
