@@ -18,7 +18,7 @@ Use `--windowed` for a normal desktop window; omit the background option for a n
 A separate Fedora 45 RPM workflow builds `regreet-miraficus-qt` against the Fedora release repository's Qt 6.11.2 baseline, leaving the GTK package and its config untouched. Download the `regreet-miraficus-qt-fedora45` artifact (the separate `-debug` artifact is optional). To install only the preview, extract the archive and run:
 
 ```sh
-sudo dnf install --no-best --setopt=install_weak_deps=False ./regreet-miraficus-qt-0.1.0-4.fc45.x86_64.rpm
+sudo dnf install --no-best --setopt=install_weak_deps=False ./regreet-miraficus-qt-0.1.0-5.fc45.x86_64.rpm
 ```
 
 Review the proposed transaction before confirming, and cancel if it proposes unexpected system upgrades. Do not bypass RPM dependencies.

@@ -1,6 +1,7 @@
 // SPDX-License-Identifier: GPL-3.0-or-later
 import QtQuick
 import QtQuick.Controls
+import QtQuick.Templates as T
 import QtQuick.Layouts
 import QtQuick.Window
 
@@ -100,8 +101,9 @@ ApplicationWindow {
     }
 
     function runSmokeTest() {
-        if (users.popup.background.radius !== 7 || session.popup.background.radius !== 7
-                || users.popup.padding < 5 || session.popup.padding < 5)
+        if (users.popup.background.radius !== 9 || session.popup.background.radius !== 9
+                || users.popup.padding < 6 || session.popup.padding < 6
+                || users.popup.contentItem.highlight !== null || session.popup.contentItem.highlight !== null)
             return false
         resetAuth()
         for (const k of ["p", "a", "s", "s"]) editKey(k)
@@ -241,19 +243,45 @@ ApplicationWindow {
             border.color: combo.activeFocus ? "#49839a" : "#454545"
         }
 
-        // Keep Qt's popup positioning and selection handling; only restyle it.
-        popup.padding: 5
-        popup.background: Rectangle {
-            radius: 7
-            color: "#202020"
-            border.color: "#454545"
+        // Use an entirely explicit popup/list so the Basic style cannot
+        // supply an additional square frame or selection highlight.
+        popup: T.Popup {
+            id: choicesPopup
+            popupType: T.Popup.Item
+            width: combo.width
+            height: Math.min(combo.count * 38 + Math.max(0, combo.count - 1) * 3
+                             + topPadding + bottomPadding, Math.max(1, root.height - 16))
+            padding: 6
+            margins: 8
+            focus: true
+            closePolicy: T.Popup.CloseOnEscape | T.Popup.CloseOnPressOutsideParent
+            onAboutToShow: {
+                const top = combo.mapToItem(root.contentItem, 0, 0).y
+                const below = root.contentItem.height - top - combo.height - 8
+                y = below >= height + 5 || below >= top ? combo.height + 5 : -height - 5
+            }
+            background: Rectangle {
+                radius: 9
+                color: "#202020"
+                border.color: "#454545"
+            }
+            contentItem: ListView {
+                clip: true
+                spacing: 3
+                model: choicesPopup.visible ? combo.delegateModel : null
+                currentIndex: combo.highlightedIndex
+                highlight: null
+                ScrollIndicator.vertical: ScrollIndicator {}
+            }
         }
-        delegate: ItemDelegate {
+        delegate: T.ItemDelegate {
             id: choice
             required property int index
             required property string modelData
             width: combo.popup.availableWidth
+            height: 38
             implicitHeight: 38
+            hoverEnabled: true
             leftPadding: 8
             rightPadding: 8
             text: modelData
@@ -267,7 +295,7 @@ ApplicationWindow {
                 elide: Text.ElideRight
             }
             background: Rectangle {
-                radius: 4
+                radius: 6
                 color: choice.down ? "#454545"
                     : choice.highlighted || choice.hovered ? "#353535"
                     : index === combo.currentIndex ? "#2c2c2c" : "transparent"
