@@ -1,6 +1,6 @@
 Name:           regreet-miraficus-qt
 Version:        0.1.0
-Release:        6%{?dist}
+Release:        7%{?dist}
 Summary:        Experimental Qt6/QML ReGreet preview (demo only)
 License:        GPL-3.0-or-later
 URL:            https://github.com/miraficus/ReGreet/tree/qt6
@@ -22,7 +22,7 @@ Recommends:     kf6-kimageformats
 %description
 Independent Qt6 and QML preview of the Miraficus greeter. Demo only.
 Does not connect to greetd, launch sessions or perform power actions.
-No system configuration is modified by this package.
+No system configuration is modified by this package. Demo selections are stored only in the invoking user's config directory.
 
 %prep
 %autosetup
@@ -40,6 +40,7 @@ export QT_QPA_PLATFORM=offscreen
 export QT_QUICK_BACKEND=software
 %{_vpath_builddir}/regreet-miraficus-qt --demo --locale cs_CZ --smoke-test
 %{_vpath_builddir}/regreet-miraficus-qt --demo --locale en_US --smoke-test
+%{_vpath_builddir}/regreet-miraficus-qt --demo --locale cs_CZ --config preview-test.toml --smoke-test
 # The preview must refuse a real login invocation.
 if %{_vpath_builddir}/regreet-miraficus-qt; then
     echo "Demo-only guard failed"
@@ -51,6 +52,9 @@ fi
 %{_bindir}/regreet-miraficus-qt
 
 %changelog
+* Sun Dec 20 2026 Miraficus <miraficus@users.noreply.github.com> - 0.1.0-7
+- Read demo presentation settings, remember successful demo choices, and size session names
+
 * Sun Dec 20 2026 Miraficus <miraficus@users.noreply.github.com> - 0.1.0-6
 - Share Rust user/session discovery and demo authentication with the GTK frontend
 

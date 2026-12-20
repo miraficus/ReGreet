@@ -13,8 +13,7 @@ ApplicationWindow {
     visibility: previewWindowed ? Window.Windowed : Window.FullScreen
     title: "ReGreet Qt 6 — demo"
     color: "#171717"
-    font.family: "JetBrains Mono"
-    font.pointSize: 10
+    font: previewFont
 
     palette.window: "#202020"
     palette.base: "#262626"
@@ -37,8 +36,33 @@ ApplicationWindow {
     property bool manualUser: previewUsers.length === 0
     property bool manualSession: previewSessions.length === 0
     property string pendingPower: ""
+    readonly property string wallpaperFit: (previewSettings.fit || "Cover").toLowerCase()
+    readonly property real sessionWidth: {
+        let preferred = 160
+        for (const name of previewSessions)
+            preferred = Math.max(preferred, sessionMetrics.horizontalAdvance(name) + 56)
+        return Math.min(preferred, Math.max(160, root.width * 0.35))
+    }
+    FontMetrics { id: sessionMetrics; font: root.font }
 
     function t(en, cs) { return czech ? cs : en }
+
+    function powerActions() {
+        let actions = []
+        if (previewSettings.extended !== false) {
+            if (previewSettings.suspend !== false) actions.push(t("Suspend", "Uspat"))
+            if (previewSettings.hibernate !== false) actions.push(t("Hibernate", "Hibernovat"))
+            if (previewSettings.hybrid === true) actions.push(t("Hybrid Sleep", "Hybridní spánek"))
+            if (previewSettings.firmware !== false) actions.push(t("Firmware Setup", "Nastavení UEFI"))
+        }
+        actions.push(t("Reboot", "Restartovat"), t("Power Off", "Vypnout"))
+        return actions
+    }
+
+    function skipDemoPower() {
+        noticeError = false
+        notice = t("Demo power action skipped.", "Akce napájení v demo režimu přeskočena.")
+    }
 
     function resetAuth() {
         authStep = 0
@@ -63,6 +87,8 @@ ApplicationWindow {
         } else if (result === 2) {
             // Match the GTK demo client: pass is accepted at either prompt.
             authStep = 2
+            if (!manualUser && !manualSession)
+                demoBackend.rememberSelection(users.currentIndex, session.currentText)
             noticeError = false
             notice = t("Demo login successful — no session started.", "Demo přihlášení úspěšné — relace nebyla spuštěna.")
         } else {
@@ -102,7 +128,8 @@ ApplicationWindow {
     }
 
     function runSmokeTest() {
-        if (users.count !== 2 || session.count !== 2 || session.currentText !== "Plasma")
+        if (users.count !== 2 || session.count !== 2 || session.currentText !== "Plasma"
+                || session.width < sessionMetrics.horizontalAdvance("Steam Gaming Mode") + 36)
             return false
         if (users.popup.background.radius !== 9 || session.popup.background.radius !== 9
                 || users.popup.padding < 6 || session.popup.padding < 6
@@ -322,7 +349,11 @@ ApplicationWindow {
     Image {
         anchors.fill: parent
         source: wallpaperUrl
-        fillMode: Image.PreserveAspectCrop
+        fillMode: root.wallpaperFit === "fill" ? Image.Stretch
+            : root.wallpaperFit === "contain" ? Image.PreserveAspectFit
+            : (root.wallpaperFit === "scaledown" || root.wallpaperFit === "scale-down")
+                ? (sourceSize.width > width || sourceSize.height > height ? Image.PreserveAspectFit : Image.Pad)
+                : Image.PreserveAspectCrop
         asynchronous: true
         visible: status === Image.Ready
     }
@@ -375,7 +406,7 @@ ApplicationWindow {
 
             Label {
                 Layout.alignment: Qt.AlignHCenter
-                text: root.t("Welcome back!", "Vítejte zpět!")
+                text: previewSettings.greeting || root.t("Welcome back!", "Vítejte zpět!")
                 font.pixelSize: 18
                 font.bold: true
             }
@@ -394,6 +425,7 @@ ApplicationWindow {
                     Layout.fillWidth: true
                     visible: !root.manualUser
                     model: previewUsers
+                    Component.onCompleted: currentIndex = previewUserIndex
                     onActivated: root.resetAuth()
                 }
                 MonoField {
@@ -539,17 +571,18 @@ ApplicationWindow {
                     id: session
                     implicitHeight: 38
                     visible: !root.manualSession
-                    width: 160
+                    width: root.sessionWidth
                     model: previewSessions
                     Component.onCompleted: {
+                        const preferred = find(previewPreferredSession)
                         const plasma = find("Plasma")
-                        currentIndex = plasma >= 0 ? plasma : count > 0 ? 0 : -1
+                        currentIndex = preferred >= 0 ? preferred : plasma >= 0 ? plasma : count > 0 ? 0 : -1
                     }
                 }
                 MonoField {
                     id: sessionText
                     visible: root.manualSession
-                    width: 160
+                    width: root.sessionWidth
                     implicitHeight: 38
                     placeholderText: root.t("Session command", "Příkaz relace")
                 }
@@ -566,6 +599,7 @@ ApplicationWindow {
                 }
                 MonoButton {
                     text: root.t("Keyboard", "Klávesnice")
+                    visible: previewSettings.keyboard !== false
                     focusPolicy: Qt.NoFocus
                     onClicked: root.keyboardOpen = !root.keyboardOpen
                 }
@@ -578,13 +612,16 @@ ApplicationWindow {
                 id: powerRow
                 spacing: 6
                 Repeater {
-                    model: [root.t("Suspend", "Uspat"), root.t("Hibernate", "Hibernovat"), root.t("Firmware Setup", "Nastavení UEFI"), root.t("Reboot", "Restartovat"), root.t("Power Off", "Vypnout")]
+                    model: root.powerActions()
                     delegate: MonoButton {
                         required property string modelData
                         text: modelData
                         onClicked: {
                             root.pendingPower = text
-                            confirmPower.open()
+                            if (previewSettings.confirm === false)
+                                root.skipDemoPower()
+                            else
+                                confirmPower.open()
                         }
                     }
                 }
@@ -637,9 +674,6 @@ ApplicationWindow {
         }
         onOpened: cancelPower.forceActiveFocus()
         onClosed: if (secret.enabled) secret.forceActiveFocus()
-        onAccepted: {
-            root.noticeError = false
-            root.notice = root.t("Demo power action skipped.", "Akce napájení v demo režimu přeskočena.")
-        }
+        onAccepted: root.skipDemoPower()
     }
 }

@@ -35,6 +35,7 @@ jobs:
           cp src/sysutil/accounts_service.rs "$staging/$name/src/sysutil/"
           # Use the GTK project lock as the dependency-resolution seed for the isolated Rust crate.
           cp Cargo.lock "$staging/$name/backend/Cargo.lock"
+          cp examples/monochrome.toml "$staging/$name/preview-test.toml"
           tar -czf "$top/SOURCES/$name.tar.gz" -C "$staging" "$name"
           rpmbuild -bb --define "_topdir $top" qt6/packaging/regreet-miraficus-qt.spec
           mkdir -p artifacts debug-artifacts

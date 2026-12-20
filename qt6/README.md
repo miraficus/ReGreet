@@ -18,10 +18,20 @@ Use `--windowed` for a normal desktop window; omit the background option for a n
 A separate Fedora 45 RPM workflow builds `regreet-miraficus-qt` against the Fedora release repository's Qt 6.11.2 baseline, leaving the GTK package and its config untouched. Download the `regreet-miraficus-qt-fedora45` artifact (the separate `-debug` artifact is optional). To install only the preview, extract the archive and run:
 
 ```sh
-sudo dnf install --no-best --setopt=install_weak_deps=False ./regreet-miraficus-qt-0.1.0-6.fc45.x86_64.rpm
+sudo dnf install --no-best --setopt=install_weak_deps=False ./regreet-miraficus-qt-0.1.0-7.fc45.x86_64.rpm
 ```
 
 Review the proposed transaction before confirming, and cancel if it proposes unexpected system upgrades. Do not bypass RPM dependencies.
+
+## Existing configuration and demo state
+
+```sh
+regreet-miraficus-qt --demo --config /etc/greetd/regreet-miraficus.toml
+```
+
+Supported TOML keys: `background.path`, `background.fit`, `GTK.font_name`, `appearance.greeting_msg`, `widget.keyboard`, `widget.clock.locale` and `widget.power` visibility/confirmation options. `--background` and `--locale` override the respective settings. Relative wallpaper paths in TOML are resolved next to the file. GTK CSS, GTK theme, custom clock markup/timezone, animated backgrounds, environment settings and system commands are not applied by this demo. Invalid TOML produces an error; no configuration is rewritten.
+
+After a successful simulated login with discovered user/session selections, the demo remembers the last account ID and session name in the current user's Qt app configuration directory (`demo-state.ini`). It never stores passwords or writes GTK's `/var/lib/regreet/state.toml`. The smoke tests do not save any preferences.
 
 ## Checks
 
