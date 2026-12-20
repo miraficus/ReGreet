@@ -11,6 +11,31 @@
 #include <QQuickStyle>
 #include <QVariant>
 #include <QUrl>
+#include <QByteArray>
+#include <QJsonArray>
+#include <QJsonDocument>
+#include <QJsonObject>
+#include <QStringList>
+#include <QObject>
+#include <cstddef>
+#include <cstdint>
+
+extern "C" {
+    int regreet_demo_response(const std::uint8_t *bytes, std::size_t len);
+    char *regreet_discover_json();
+    void regreet_free_json(char *ptr);
+}
+
+class DemoBackend : public QObject {
+    Q_OBJECT
+public:
+    using QObject::QObject;
+    Q_INVOKABLE int demoResponse(const QString &input) const {
+        const QByteArray bytes = input.toUtf8();
+        return regreet_demo_response(reinterpret_cast<const std::uint8_t *>(bytes.constData()),
+                                     static_cast<std::size_t>(bytes.size()));
+    }
+};
 
 int main(int argc, char **argv)
 {
@@ -46,7 +71,37 @@ int main(int argc, char **argv)
     const QUrl wallpaper = path.isEmpty()
         ? QUrl() : QUrl::fromLocalFile(QFileInfo(path).absoluteFilePath());
 
+    DemoBackend demoBackend;
+    QStringList users;
+    QStringList sessions;
+    if (parser.isSet(smoke)) {
+        // Deterministic UI fixtures; no dependence on the CI machine's users.
+        users = {QStringLiteral("Mira"), QStringLiteral("Demo")};
+        sessions = {QStringLiteral("Plasma"), QStringLiteral("GNOME")};
+    } else if (char *raw = regreet_discover_json()) {
+        const auto data = QJsonDocument::fromJson(QByteArray(raw)).object();
+        regreet_free_json(raw);
+        const auto currentUser = qEnvironmentVariable("USER");
+        for (const auto &value : data.value("users").toArray()) {
+            const auto account = value.toObject();
+            const auto label = account.value("label").toString();
+            if (label.isEmpty())
+                continue;
+            if (account.value("id").toString() == currentUser)
+                users.prepend(label);
+            else
+                users.append(label);
+        }
+        for (const auto &value : data.value("sessions").toArray()) {
+            if (value.isString() && !value.toString().isEmpty())
+                sessions.append(value.toString());
+        }
+    }
+
     QQmlApplicationEngine engine;
+    engine.rootContext()->setContextProperty("demoBackend", &demoBackend);
+    engine.rootContext()->setContextProperty("previewUsers", users);
+    engine.rootContext()->setContextProperty("previewSessions", sessions);
     engine.rootContext()->setContextProperty("previewWindowed", parser.isSet(windowed) || parser.isSet(smoke));
     engine.rootContext()->setContextProperty("previewCzech", uiLocale.language() == QLocale::Czech);
     engine.rootContext()->setContextProperty("previewLocale", uiLocale.name());
@@ -67,3 +122,5 @@ int main(int argc, char **argv)
     }
     return app.exec();
 }
+
+#include "main.moc"

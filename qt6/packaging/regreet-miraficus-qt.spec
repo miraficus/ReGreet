@@ -1,6 +1,6 @@
 Name:           regreet-miraficus-qt
 Version:        0.1.0
-Release:        5%{?dist}
+Release:        6%{?dist}
 Summary:        Experimental Qt6/QML ReGreet preview (demo only)
 License:        GPL-3.0-or-later
 URL:            https://github.com/miraficus/ReGreet/tree/qt6
@@ -9,6 +9,8 @@ Source0:        %{name}-%{version}.tar.gz
 BuildRequires:  cmake
 BuildRequires:  cmake-rpm-macros
 BuildRequires:  gcc-c++
+BuildRequires:  rust
+BuildRequires:  cargo
 BuildRequires:  qt6-qtbase-devel
 BuildRequires:  qt6-qtdeclarative-devel
 BuildRequires:  qt6-qtdeclarative
@@ -33,6 +35,7 @@ No system configuration is modified by this package.
 %cmake_install
 
 %check
+cargo test --release --manifest-path backend/Cargo.toml --target-dir "%{_vpath_builddir}/rust-target"
 export QT_QPA_PLATFORM=offscreen
 export QT_QUICK_BACKEND=software
 %{_vpath_builddir}/regreet-miraficus-qt --demo --locale cs_CZ --smoke-test
@@ -48,6 +51,9 @@ fi
 %{_bindir}/regreet-miraficus-qt
 
 %changelog
+* Sun Dec 20 2026 Miraficus <miraficus@users.noreply.github.com> - 0.1.0-6
+- Share Rust user/session discovery and demo authentication with the GTK frontend
+
 * Sun Dec 20 2026 Miraficus <miraficus@users.noreply.github.com> - 0.1.0-5
 - Replace default popup internals with a single rounded frame and rounded delegates
 

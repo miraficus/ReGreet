@@ -113,9 +113,12 @@ impl Greeter {
     pub(super) async fn new(config_path: &Path, demo: bool) -> Self {
         let config = Config::new(config_path);
 
-        let sys_util = SysUtil::new(&config)
-            .await
-            .expect("Couldn't read available sessions");
+        let sys_util = SysUtil::new(
+            &config.get_sys_commands().x11_prefix,
+            crate::constants::SESSION_DIRS,
+        )
+        .await
+        .expect("Couldn't read available sessions");
         let updates = Updates {
             notif_msg: None,
             notif_type: MessageType::Info,

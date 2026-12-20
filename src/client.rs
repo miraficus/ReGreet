@@ -27,8 +27,7 @@ fn demo_auth_msg_passwd() -> String {
 }
 
 const DEMO_AUTH_MSG_ERROR: &str = "pam_authenticate: AUTH_ERR";
-const DEMO_OTP: &str = "0248";
-const DEMO_PASSWD: &str = "pass";
+use crate::demo::{classify, DemoResponse, DEMO_OTP, DEMO_PASSWD};
 
 pub type GreetdResult = Result<Response, GreetdError>;
 
@@ -110,13 +109,13 @@ impl GreetdClient {
             msg.write_to(socket).await?;
             Response::read_from(socket).await?
         } else {
-            match input.as_deref() {
-                Some(DEMO_OTP) => Response::AuthMessage {
+            match classify(input.as_deref()) {
+                DemoResponse::Password => Response::AuthMessage {
                     auth_message_type: AuthMessageType::Secret,
                     auth_message: demo_auth_msg_passwd(),
                 },
-                Some(DEMO_PASSWD) => Response::Success,
-                _ => Response::Error {
+                DemoResponse::Accepted => Response::Success,
+                DemoResponse::Rejected => Response::Error {
                     error_type: ErrorType::AuthError,
                     description: DEMO_AUTH_MSG_ERROR.to_string(),
                 },

@@ -11,7 +11,7 @@ jobs:
     steps:
       # Build against the Fedora release baseline, not the latest Qt update.
       - name: Install baseline build dependencies
-        run: dnf -y --repo=fedora install git tar gzip rpm-build cmake cmake-rpm-macros gcc-c++ qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtdeclarative qt6-qtbase-gui
+        run: dnf -y --repo=fedora install git tar gzip rpm-build cmake cmake-rpm-macros gcc-c++ rust cargo qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtdeclarative qt6-qtbase-gui
       - name: Verify Qt baseline
         shell: bash
         run: |
@@ -29,7 +29,12 @@ jobs:
           name=regreet-miraficus-qt-0.1.0
           staging="$(mktemp -d)"
           mkdir -p "$staging/$name"
-          cp -a qt6/CMakeLists.txt qt6/main.cpp qt6/qml LICENSE "$staging/$name/"
+          cp -a qt6/CMakeLists.txt qt6/main.cpp qt6/qml LICENSE backend "$staging/$name/"
+          mkdir -p "$staging/$name/src/sysutil"
+          cp src/demo.rs src/sysutil.rs "$staging/$name/src/"
+          cp src/sysutil/accounts_service.rs "$staging/$name/src/sysutil/"
+          # Use the GTK project lock as the dependency-resolution seed for the isolated Rust crate.
+          cp Cargo.lock "$staging/$name/backend/Cargo.lock"
           tar -czf "$top/SOURCES/$name.tar.gz" -C "$staging" "$name"
           rpmbuild -bb --define "_topdir $top" qt6/packaging/regreet-miraficus-qt.spec
           mkdir -p artifacts debug-artifacts

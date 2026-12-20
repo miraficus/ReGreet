@@ -6,6 +6,7 @@ mod cache;
 mod client;
 mod config;
 mod constants;
+mod demo;
 mod gui;
 mod sysutil;
 mod tomlutils;

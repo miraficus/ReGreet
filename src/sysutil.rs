@@ -4,6 +4,7 @@
 
 //! Helper for system utilities like users and sessions
 
+#[path = "sysutil/accounts_service.rs"]
 mod accounts_service;
 
 use std::collections::{HashMap, HashSet};
@@ -18,8 +19,7 @@ use zbus::Connection;
 
 use self::accounts_service::AccountsServiceProxy;
 use self::accounts_service::UserProxy;
-use crate::config::Config;
-use crate::constants::SESSION_DIRS;
+use tracing::{debug, info, warn};
 
 /// XDG data directory variable name (parent directory for X11/Wayland sessions)
 const XDG_DIR_ENV_VAR: &str = "XDG_DATA_DIRS";
@@ -53,7 +53,10 @@ pub struct SysUtil {
 }
 
 impl SysUtil {
-    pub async fn new(config: &Config) -> Result<Self, Box<dyn Error>> {
+    pub async fn new(
+        x11_prefix: &[String],
+        session_dirs: &str,
+    ) -> Result<Self, Box<dyn Error>> {
         let (users, shells) = match Self::load_users().await {
             Ok(users) => users,
             Err(err) => {
@@ -64,11 +67,11 @@ impl SysUtil {
         Ok(Self {
             users,
             shells,
-            sessions: Self::init_sessions(config).await?,
+            sessions: Self::init_sessions(x11_prefix, session_dirs).await?,
         })
     }
 
-    async fn load_users() -> Result<(UserMap, ShellMap), Box<dyn Error>> {
+    pub async fn load_users() -> Result<(UserMap, ShellMap), Box<dyn Error>> {
         let dbus_system_conn = Connection::system().await?;
         let accounts_proxy = AccountsServiceProxy::new(&dbus_system_conn).await?;
 
@@ -112,9 +115,10 @@ impl SysUtil {
     ///
     /// These are defined as either X11 or Wayland session desktop files stored in specific
     /// directories.
-    async fn init_sessions(config: &Config) -> Result<SessionMap, Box<dyn Error>> {
-        let mut found_session_names = HashSet::new();
-        let mut sessions = HashMap::new();
+    pub async fn init_sessions(
+        x11_prefix: &[String],
+        default_dirs: &str,
+    ) -> Result<SessionMap, Box<dyn Error>> {
 
         // Use the XDG spec if available, else use the one that's compiled.
         // The XDG env var can change after compilation in some distros like NixOS.
@@ -125,13 +129,22 @@ impl SysUtil {
                 .map(|parent_dir| format!("{parent_dir}/xsessions:{parent_dir}/wayland-sessions"))
                 .reduce(|a, b| a + ":" + &b)
             {
-                None => SESSION_DIRS.to_string(),
+                None => default_dirs.to_string(),
                 Some(dirs) => dirs,
             }
         } else {
-            SESSION_DIRS.to_string()
+            default_dirs.to_string()
         };
 
+        Self::scan_sessions(&session_dirs, x11_prefix).await
+    }
+
+    async fn scan_sessions(
+        session_dirs: &str,
+        x11_prefix: &[String],
+    ) -> Result<SessionMap, Box<dyn Error>> {
+        let mut found_session_names = HashSet::new();
+        let mut sessions = HashMap::new();
         for sess_dir in session_dirs.split(':') {
             let sess_dir_path = Path::new(sess_dir);
             let sess_parent_dir = if let Some(sess_parent_dir) = sess_dir_path.parent() {
@@ -147,7 +160,7 @@ impl SysUtil {
                 false
             };
             let cmd_prefix = if is_x11 {
-                Some(&config.get_sys_commands().x11_prefix)
+                Some(x11_prefix)
             } else {
                 None
             };
@@ -226,7 +239,7 @@ impl SysUtil {
                 // Parse the desktop file to get the session command.
                 let cmd = if let Some(cmd_str) = section.attr("Exec").first() {
                     let mut cmd = if let Some(prefix) = cmd_prefix {
-                        prefix.clone()
+                        prefix.to_vec()
                     } else {
                         Vec::new()
                     };
@@ -315,5 +328,25 @@ impl SysUtil {
     /// If the full name is not available, the filename stem is used.
     pub fn get_sessions(&self) -> &SessionMap {
         &self.sessions
+    }
+}
+
+#[cfg(test)]
+mod tests {
+    use super::*;
+    #[test]
+    fn reads_visible_sessions_and_ignores_hidden_and_broken_entries() {
+        let base = std::env::temp_dir().join(format!("regreet-discovery-{}-{:?}", std::process::id(), std::time::SystemTime::now().duration_since(std::time::UNIX_EPOCH).unwrap().as_nanos()));
+        let dir = base.join("wayland-sessions");
+        std::fs::create_dir_all(&dir).unwrap();
+        std::fs::write(dir.join("plasma.desktop"), "[Desktop Entry]\nName=Plasma\nExec=/usr/bin/startplasma-wayland\n").unwrap();
+        std::fs::write(dir.join("hidden.desktop"), "[Desktop Entry]\nName=Hidden\nExec=/bin/false\nHidden=true\n").unwrap();
+        std::fs::write(dir.join("nodisplay.desktop"), "[Desktop Entry]\nName=NoDisplay\nExec=/bin/false\nNoDisplay=true\n").unwrap();
+        std::fs::write(dir.join("invalid.desktop"), "[Desktop Entry]\nName=Invalid\n").unwrap();
+        let runtime = tokio::runtime::Builder::new_current_thread().enable_all().build().unwrap();
+        let result = runtime.block_on(SysUtil::scan_sessions(dir.to_str().unwrap(), &[])).unwrap();
+        std::fs::remove_dir_all(&base).unwrap();
+        assert_eq!(result.len(), 1);
+        assert_eq!(result["Plasma"].command, vec!["/usr/bin/startplasma-wayland"]);
     }
 }

@@ -34,8 +34,8 @@ ApplicationWindow {
     property bool keyboardOpen: false
     property bool shifted: false
     property bool revealPassword: false
-    property bool manualUser: false
-    property bool manualSession: false
+    property bool manualUser: previewUsers.length === 0
+    property bool manualSession: previewSessions.length === 0
     property string pendingPower: ""
 
     function t(en, cs) { return czech ? cs : en }
@@ -51,15 +51,16 @@ ApplicationWindow {
 
     function submit() {
         const supplied = secret.text
+        const result = authStep === 2 ? 0 : demoBackend.demoResponse(supplied)
         secret.clear()
         revealPassword = false
         if (authStep === 2) {
             resetAuth()
-        } else if (supplied === "0248") {
+        } else if (result === 1) {
             authStep = 1
             notice = ""
             noticeError = false
-        } else if (supplied === "pass") {
+        } else if (result === 2) {
             // Match the GTK demo client: pass is accepted at either prompt.
             authStep = 2
             noticeError = false
@@ -101,6 +102,8 @@ ApplicationWindow {
     }
 
     function runSmokeTest() {
+        if (users.count !== 2 || session.count !== 2 || session.currentText !== "Plasma")
+            return false
         if (users.popup.background.radius !== 9 || session.popup.background.radius !== 9
                 || users.popup.padding < 6 || session.popup.padding < 6
                 || users.popup.contentItem.highlight !== null || session.popup.contentItem.highlight !== null)
@@ -390,7 +393,7 @@ ApplicationWindow {
                     id: users
                     Layout.fillWidth: true
                     visible: !root.manualUser
-                    model: ["Mira", "Demo"]
+                    model: previewUsers
                     onActivated: root.resetAuth()
                 }
                 MonoField {
@@ -400,6 +403,7 @@ ApplicationWindow {
                     placeholderText: root.t("Username", "Uživatelské jméno")
                 }
                 IconButton {
+                    enabled: previewUsers.length > 0
                     glyphKind: root.manualUser ? "edit-active" : "edit"
                     text: root.t("Enter username manually", "Zadat uživatelské jméno ručně")
                     onClicked: {
@@ -536,7 +540,11 @@ ApplicationWindow {
                     implicitHeight: 38
                     visible: !root.manualSession
                     width: 160
-                    model: ["Plasma", "GNOME", "Sway"]
+                    model: previewSessions
+                    Component.onCompleted: {
+                        const plasma = find("Plasma")
+                        currentIndex = plasma >= 0 ? plasma : count > 0 ? 0 : -1
+                    }
                 }
                 MonoField {
                     id: sessionText
@@ -548,6 +556,7 @@ ApplicationWindow {
                 IconButton {
                     implicitHeight: 38
                     padding: 8
+                    enabled: previewSessions.length > 0
                     glyphKind: root.manualSession ? "edit-active" : "edit"
                     text: root.t("Enter session manually", "Zadat relaci ručně")
                     onClicked: {
