@@ -18,6 +18,8 @@ path = "/usr/share/backgrounds/greeter.jpg"
 # Refer to: https://docs.gtk.org/gtk4/enum.ContentFit.html
 # NOTE: This is ignored if ReGreet isn't compiled with GTK v4.8 support.
 fit = "Contain"
+# Static wallpapers are preferred; enable explicitly for animated images or videos.
+motion = false
 
 # The entries defined in this section will be passed to the session as environment variables when it is started
 [env]
@@ -55,6 +57,10 @@ x11_prefix = [ "startx", "/usr/bin/env" ]
 [appearance]
 # The message that initially displays on startup
 greeting_msg = "Welcome back!"
+
+[widget]
+# Show the optional built-in on-screen keyboard toggle in desktop layout.
+keyboard = true
 
 [widget.clock]
 # Clock date & time format
@@ -97,6 +103,6 @@ extended = true
 confirm = true
 suspend = true
 hibernate = true
-hybrid_sleep = true
+hybrid_sleep = false
 # Reboot directly into UEFI settings, if supported.
 firmware_setup = false

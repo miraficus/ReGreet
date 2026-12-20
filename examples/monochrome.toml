@@ -12,10 +12,16 @@ font_name = "JetBrains Mono 10"
 [background]
 path = "/usr/share/backgrounds/fuji/default/fuji.jpg"
 fit = "Cover"
+# Static wallpapers are preferred; enable explicitly for animated images or videos.
+motion = false
 
 [commands]
 reboot = ["systemctl", "reboot"]
 poweroff = ["systemctl", "poweroff"]
+
+[widget]
+# Show the optional built-in on-screen keyboard toggle in desktop layout.
+keyboard = true
 
 [widget.clock]
 format = '<span size="xx-large">%H:%M</span>%n<span size="small">%A, %d. %m. %Y</span>'
@@ -30,6 +36,6 @@ extended = true
 confirm = true
 suspend = true
 hibernate = true
-hybrid_sleep = true
+hybrid_sleep = false
 # Reboot directly into UEFI settings, if supported.
 firmware_setup = true

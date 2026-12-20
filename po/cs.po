@@ -76,3 +76,12 @@ msgstr "Zkušební režim: akce napájení nebyla provedena"
 
 msgid "Power action failed"
 msgstr "Akce napájení se nezdařila"
+
+msgid "Keyboard"
+msgstr "Klávesnice"
+
+msgid "Space"
+msgstr "Mezerník"
+
+msgid "Backspace"
+msgstr "Smazat znak"

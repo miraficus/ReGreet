@@ -89,7 +89,7 @@ fn setup_users_sessions(model: &Greeter, widgets: &GreeterWidgets) {
     }
 
     // If the last user is known, show their login initially.
-    if let Some(last_user) = model.cache.get_last_user() {
+    if let Some(last_user) = model.cache.get_last_user().filter(|user| model.sys_util.get_users().values().any(|name| name == &user.to_string())) {
         initial_username = Some(last_user.to_string());
     } else if let Some(user) = &initial_username {
         info!("Using first found user '{user}' as initial user");
@@ -121,12 +121,15 @@ fn setup_users_sessions(model: &Greeter, widgets: &GreeterWidgets) {
                 warn!("Couldn't find session '{sess}' to set as the initial session");
             }
         }
+    } else if let Some(session) = initial_session {
+        widgets.ui.sessions_box.set_active_id(Some(&session));
     }
 }
 
-async fn load_image(path: &str) -> Result<Option<Texture>, Box<glycin::ErrorCtx>> {
-    // The `?` operator cannot automatically box custom errors inside async blocks in some cases,
-    // so we explicitly wrap the `glycin::ErrorCtx` in a `Box` using `.map_err(Box::new)`.
+async fn load_image(
+    path: &str,
+    motion: bool,
+) -> Result<Option<Texture>, Box<glycin::ErrorCtx>> {
     let image = glycin::Loader::new(File::for_path(path))
         .load()
         .await
@@ -134,8 +137,8 @@ async fn load_image(path: &str) -> Result<Option<Texture>, Box<glycin::ErrorCtx>
 
     let texture = image.next_frame().await.map_err(Box::new)?.texture();
 
-    if image.next_frame().await.is_ok() {
-        // Another frame available, so this image is animated; fall back to GStreamer.
+    if motion && image.next_frame().await.is_ok() {
+        // Explicitly enabled animation: fall back to GStreamer.
         Ok(None)
     } else {
         Ok(Some(texture))
@@ -146,17 +149,156 @@ async fn setup_background(model: &Greeter, widgets: &GreeterWidgets) {
     let Some(bg_path) = model.config.get_background() else {
         return;
     };
-
-    // The method .ok() converts Result to Option, discarding the boxed error,
-    // and .flatten() flattens Option<Option<Texture>> to Option<Texture>.
-    if let Some(texture) = load_image(bg_path).await.ok().flatten() {
-        widgets.ui.background.set_paintable(Some(&texture));
-    } else {
+    let motion = model.config.background_motion();
+    let result = tokio::time::timeout(
+        Duration::from_secs(5),
+        load_image(bg_path, motion),
+    )
+    .await;
+    match result {
+        Ok(Ok(Some(texture))) => {
+            widgets.ui.background.set_paintable(Some(&texture));
+            return;
+        }
+        Ok(Ok(None)) => {}
+        Ok(Err(err)) => {
+            warn!("Could not decode background image: {err:?}");
+            // Only explicitly enabled video files may use the media backend.
+            let video = PathBuf::from(bg_path)
+                .extension()
+                .and_then(|ext| ext.to_str())
+                .is_some_and(|ext| {
+                    matches!(
+                        ext.to_ascii_lowercase().as_str(),
+                        "mp4" | "webm" | "mkv" | "mov" | "ogv" | "avi" | "m4v"
+                    )
+                });
+            if !motion || !video {
+                return;
+            }
+        }
+        Err(_) => {
+            warn!("Timed out decoding background image; continuing without it");
+            return;
+        }
+    }
+    if motion {
         let media = gtk::MediaFile::for_filename(bg_path);
         media.set_loop(true);
         media.play();
         widgets.ui.background.set_paintable(Some(&media));
+    }
+}
+
+/// Insert text in the active editable, without exposing it through the clipboard,
+/// synthesizing system-wide input or sending credentials to any other application.
+fn keyboard_input(fields: &[(gtk::Widget, gtk::Editable)], key: Option<&str>) {
+    let eligible = |(widget, editable): &&(gtk::Widget, gtk::Editable)| {
+        widget.is_visible() && widget.is_sensitive() && editable.is_editable()
     };
+    let Some((widget, field)) = fields
+        .iter()
+        .filter(eligible)
+        .find(|(widget, _)| widget.has_focus() || widget.focus_child().is_some())
+        .or_else(|| fields.iter().find(eligible))
+    else {
+        return;
+    };
+
+    let mut pos = field.position();
+    if let Some((start, end)) = field.selection_bounds() {
+        field.delete_text(start.min(end), start.max(end));
+        pos = start.min(end);
+    } else if key.is_none() && pos > 0 {
+        field.delete_text(pos - 1, pos);
+        pos -= 1;
+    }
+    if let Some(key) = key {
+        field.insert_text(key, &mut pos);
+    }
+    field.set_position(pos);
+    widget.grab_focus();
+}
+
+/// Optional in-process keyboard. It lives inside the login panel, so Cage
+/// does not need to manage a second window or expose layer-shell.
+fn setup_keyboard(widgets: &GreeterWidgets) {
+    let fields = std::rc::Rc::new(vec![
+        (
+            widgets.ui.secret_entry.clone().upcast::<gtk::Widget>(),
+            widgets.ui.secret_entry.clone().upcast::<gtk::Editable>(),
+        ),
+        (
+            widgets.ui.visible_entry.clone().upcast::<gtk::Widget>(),
+            widgets.ui.visible_entry.clone().upcast::<gtk::Editable>(),
+        ),
+        (
+            widgets.ui.username_entry.clone().upcast::<gtk::Widget>(),
+            widgets.ui.username_entry.clone().upcast::<gtk::Editable>(),
+        ),
+        (
+            widgets.ui.session_entry.clone().upcast::<gtk::Widget>(),
+            widgets.ui.session_entry.clone().upcast::<gtk::Editable>(),
+        ),
+    ]);
+    let panel = gtk::Box::new(gtk::Orientation::Vertical, 4);
+    panel.add_css_class("virtual-keyboard");
+    panel.set_visible(false);
+    let mut keys = Vec::new();
+
+    for (normal, shifted) in [
+        ("1234567890-=`", "!@#$%^&*()_+~"),
+        ("qwertyuiop[]\\", "QWERTYUIOP{}|"),
+        ("asdfghjkl;'", "ASDFGHJKL:\""),
+        ("zxcvbnm,./", "ZXCVBNM<>?"),
+        ("ěščřžýáíéůúďťň", "ĚŠČŘŽÝÁÍÉŮÚĎŤŇ"),
+    ] {
+        let row = gtk::Box::new(gtk::Orientation::Horizontal, 3);
+        row.set_homogeneous(true);
+        for (lower, upper) in normal.chars().zip(shifted.chars()) {
+            let button = gtk::Button::with_label(&lower.to_string());
+            button.set_focusable(false);
+            button.add_css_class("keyboard-key");
+            let fields = fields.clone();
+            button.connect_clicked(move |button| {
+                if let Some(label) = button.label() {
+                    keyboard_input(&fields, Some(label.as_str()));
+                }
+            });
+            row.append(&button);
+            keys.push((button, lower.to_string(), upper.to_string()));
+        }
+        panel.append(&row);
+    }
+
+    let actions = gtk::Box::new(gtk::Orientation::Horizontal, 4);
+    let shift = gtk::ToggleButton::with_label("Shift");
+    shift.set_focusable(false);
+    shift.connect_toggled(move |shift| {
+        for (button, lower, upper) in &keys {
+            button.set_label(if shift.is_active() { upper } else { lower });
+        }
+    });
+    let space = gtk::Button::with_label(&gettext("Space"));
+    space.set_hexpand(true);
+    space.set_focusable(false);
+    let target = fields.clone();
+    space.connect_clicked(move |_| keyboard_input(&target, Some(" ")));
+    let backspace = gtk::Button::with_label("⌫");
+    backspace.set_focusable(false);
+    backspace.set_tooltip_text(Some(&gettext("Backspace")));
+    backspace.connect_clicked(move |_| keyboard_input(&fields, None));
+    actions.append(&shift);
+    actions.append(&space);
+    actions.append(&backspace);
+    panel.append(&actions);
+    widgets.ui.login_grid.attach(&panel, 0, 4, 3, 1);
+
+    let toggle = gtk::ToggleButton::with_label(&gettext("Keyboard"));
+    toggle.set_valign(gtk::Align::Center);
+    toggle.set_focusable(false);
+    toggle.connect_toggled(move |toggle| panel.set_visible(toggle.is_active()));
+    widgets.ui.session_footer.append(&toggle);
 }
 
 /// Ask logind which extra power actions are permitted and supported.
@@ -612,6 +754,9 @@ impl AsyncComponent for Greeter {
             widgets.ui.clock_frame.add_css_class("desktop-clock");
             widgets.ui.clock_frame.set_margin_top(64);
             widgets.ui.login_panel.remove_css_class("background");
+            if model.config.widget.keyboard {
+                setup_keyboard(&widgets);
+            }
             widgets.ui.desktop_bar.set_visible(true);
         }
         let confirm_power = model.config.desktop_layout() && model.config.widget.power.confirm;
@@ -662,7 +807,7 @@ impl AsyncComponent for Greeter {
                 // The user-change event queued by setup_users_sessions runs first.
                 sender.input(Self::Input::AutoPrompt(info));
             }
-        } else if let Some(user) = model.cache.get_last_user() {
+        } else if let Some(user) = model.cache.get_last_user().filter(|_| !model.updates.manual_user_mode) {
             if model.config.skip_selection() && model.cache.has_last_session(user) {
                 debug!("Skipping user & session selection and using those from the cache");
                 // Queue up a login event after the Self::Input::UserChanged that will be fired by

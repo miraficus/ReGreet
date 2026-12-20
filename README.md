@@ -525,8 +525,16 @@ extended = true
 confirm = true
 suspend = true
 hibernate = true
-hybrid_sleep = true
+hybrid_sleep = false
 firmware_setup = false
 ```
 
 Set `firmware_setup = true` to opt in to reboot into UEFI setup; the monochrome example enables it. Classic layout does not show the extra actions and retains its original immediate-action behavior, except that demo mode never runs power commands.
+
+### On-screen keyboard and static backgrounds
+
+Desktop layout includes an optional, initially hidden on-screen keyboard. The footer's Keyboard button opens it inside the login panel; it types directly into the focused or current editable field. It includes ASCII letters, digits and punctuation, a Shift toggle and Czech accented letters. No external keyboard process or clipboard is used. To hide the button, set `keyboard = false` under `[widget]`.
+
+Glycin supports JPEG XL and SVG when their system loaders are installed (on Fedora: `glycin-loaders`). Static backgrounds are the default, with a five-second decode timeout. If an image cannot be loaded, the greeter continues without it rather than attempting to play the corrupt file. Set `motion = true` under `[background]` to opt in to video/animated backgrounds; this uses GTK's GStreamer backend and may be less reliable on some systems.
+
+If AccountsService is unavailable, the greeter offers manual username entry. Unreadable or invalid desktop session files are skipped instead of aborting the greeter.

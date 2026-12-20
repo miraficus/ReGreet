@@ -85,6 +85,8 @@ struct Background {
     path: Option<String>,
     #[serde(default)]
     fit: BgFit,
+    #[serde(default)]
+    motion: bool,
 }
 
 /// Struct for various system commands
@@ -153,12 +155,24 @@ pub struct Config {
     pub(crate) widget: WidgetConfig,
 }
 
-#[derive(Deserialize, Default)]
+#[derive(Deserialize)]
 pub struct WidgetConfig {
     #[serde(default)]
     pub(crate) clock: ClockConfig,
     #[serde(default)]
     pub(crate) power: PowerMenuConfig,
+    #[serde(default = "yes")]
+    pub(crate) keyboard: bool,
+}
+
+impl Default for WidgetConfig {
+    fn default() -> Self {
+        Self {
+            clock: ClockConfig::default(),
+            power: PowerMenuConfig::default(),
+            keyboard: true,
+        }
+    }
 }
 
 /// Optional power actions in the desktop footer. Classic layout is unchanged.
@@ -180,7 +194,7 @@ impl Default for PowerMenuConfig {
             confirm: true,
             suspend: true,
             hibernate: true,
-            hybrid_sleep: true,
+            hybrid_sleep: false,
             firmware_setup: false,
         }
     }
@@ -197,6 +211,10 @@ impl Config {
 
     pub fn get_background(&self) -> Option<&str> {
         self.background.path.as_deref()
+    }
+
+    pub fn background_motion(&self) -> bool {
+        self.background.motion
     }
 
     pub fn get_background_fit(&self) -> &BgFit {
@@ -241,6 +259,9 @@ mod tests {
         assert!(defaults.widget.power.extended);
         assert!(defaults.widget.power.confirm);
         assert!(!defaults.widget.power.firmware_setup);
+        assert!(!defaults.widget.power.hybrid_sleep);
+        assert!(defaults.widget.keyboard);
+        assert!(!defaults.background_motion());
         let config: Config = toml::from_str(
             "[widget.power]\nextended = false\nconfirm = false\nfirmware_setup = true",
         )

@@ -93,3 +93,12 @@ msgstr ""
 
 msgid "Power action failed"
 msgstr ""
+
+msgid "Keyboard"
+msgstr ""
+
+msgid "Space"
+msgstr ""
+
+msgid "Backspace"
+msgstr ""

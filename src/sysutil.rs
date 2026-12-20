@@ -54,6 +54,21 @@ pub struct SysUtil {
 
 impl SysUtil {
     pub async fn new(config: &Config) -> Result<Self, Box<dyn Error>> {
+        let (users, shells) = match Self::load_users().await {
+            Ok(users) => users,
+            Err(err) => {
+                warn!("Could not enumerate users via AccountsService: {err}; manual login remains available");
+                (UserMap::new(), ShellMap::new())
+            }
+        };
+        Ok(Self {
+            users,
+            shells,
+            sessions: Self::init_sessions(config).await?,
+        })
+    }
+
+    async fn load_users() -> Result<(UserMap, ShellMap), Box<dyn Error>> {
         let dbus_system_conn = Connection::system().await?;
         let accounts_proxy = AccountsServiceProxy::new(&dbus_system_conn).await?;
 
@@ -90,11 +105,7 @@ impl SysUtil {
             shells.insert(user_name, shell);
         }
 
-        Ok(Self {
-            users: usernames,
-            shells,
-            sessions: Self::init_sessions(config).await?,
-        })
+        Ok((usernames, shells))
     }
 
     /// Get available X11 and Wayland sessions.
@@ -143,9 +154,15 @@ impl SysUtil {
 
             debug!("Checking session directory: {sess_dir}");
             // Iterate over all '.desktop' files.
-            for glob_path in glob(&format!("{sess_dir}/*.desktop"))
-                .expect("Invalid glob pattern for session desktop files")
-            {
+            let pattern = format!("{}/*.desktop", glob::Pattern::escape(sess_dir));
+            let paths = match glob(&pattern) {
+                Ok(paths) => paths,
+                Err(err) => {
+                    warn!("Invalid session file glob: {err}");
+                    continue;
+                }
+            };
+            for glob_path in paths {
                 let path = match glob_path {
                     Ok(path) => path,
                     Err(err) => {
@@ -171,7 +188,20 @@ impl SysUtil {
                     continue;
                 };
 
-                let entry = Entry::parse(tokio::fs::read(&path).await?)?;
+                let bytes = match tokio::fs::read(&path).await {
+                    Ok(bytes) => bytes,
+                    Err(err) => {
+                        warn!("Could not read session file {}: {err}", path.display());
+                        continue;
+                    }
+                };
+                let entry = match Entry::parse(bytes) {
+                    Ok(entry) => entry,
+                    Err(err) => {
+                        warn!("Could not parse session file {}: {err}", path.display());
+                        continue;
+                    }
+                };
                 let section = if let Some(section) = entry.section("Desktop Entry") {
                     section
                 } else {

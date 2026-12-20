@@ -113,12 +113,15 @@ impl Greeter {
     pub(super) async fn new(config_path: &Path, demo: bool) -> Self {
         let config = Config::new(config_path);
 
+        let sys_util = SysUtil::new(&config)
+            .await
+            .expect("Couldn't read available sessions");
         let updates = Updates {
             notif_msg: None,
             notif_type: MessageType::Info,
             notif_ver: 0,
             input: String::new(),
-            manual_user_mode: false,
+            manual_user_mode: sys_util.get_users().is_empty(),
             manual_sess_mode: false,
             input_mode: InputMode::None,
             auth_active: false,
@@ -140,9 +143,7 @@ impl Greeter {
 
         Self {
             greetd_client,
-            sys_util: SysUtil::new(&config)
-                .await
-                .expect("Couldn't read available users and sessions"),
+            sys_util,
             cache: Cache::new(),
             sess_info: None,
             config,
@@ -532,7 +533,7 @@ impl Greeter {
 
     /// Get the currently selected username.
     fn get_current_username(&self) -> Option<String> {
-        let info = self.sess_info.as_ref().expect("No session info set yet");
+        let info = self.sess_info.as_ref()?;
         if self.updates.manual_user_mode {
             debug!(
                 "Retrieved username '{}' through manual entry",
@@ -554,7 +555,9 @@ impl Greeter {
         &mut self,
         sender: &AsyncComponentSender<Self>,
     ) -> (Option<String>, Option<SessionInfo>) {
-        let info = self.sess_info.as_ref().expect("No session info set yet");
+        let Some(info) = self.sess_info.as_ref() else {
+            return (None, None);
+        };
         if self.updates.manual_sess_mode {
             debug!(
                 "Retrieved session command '{}' through manual entry",
@@ -593,7 +596,7 @@ impl Greeter {
                 username
             } else {
                 // This shouldn't happen, because a session should've been created with a username.
-                unimplemented!("Trying to create session without a username");
+                return (None, None);
             };
             warn!("No entry found; using default login shell of user: {username}",);
             if let Some(cmd) = self.sys_util.get_shells().get(username.as_str()) {
@@ -726,13 +729,12 @@ impl Drop for Greeter {
     fn drop(&mut self) {
         // Cancel any created session, just to be safe.
         let client = Arc::clone(&self.greetd_client);
-        tokio::spawn(async move {
-            client
-                .lock()
-                .await
-                .cancel_session()
-                .await
-                .expect("Couldn't cancel session on exit.")
-        });
+        if let Ok(runtime) = tokio::runtime::Handle::try_current() {
+            runtime.spawn(async move {
+                if let Err(err) = client.lock().await.cancel_session().await {
+                    warn!("Couldn't cancel session on exit: {err}");
+                }
+            });
+        }
     }
 }
