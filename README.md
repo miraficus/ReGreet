@@ -17,21 +17,35 @@ It is based on
 which is based on
 [Matt ~~Shultz's~~ Fischer's example LightDM greeter](https://web.archive.org/web/20210923235052/https://www.mattfischer.com/blog/archives/5).
 
+
+This is the **Miraficus fork**, focused on a Plasma-friendly desktop layout, Czech localization, an integrated on-screen keyboard, configurable power actions and a separately installable Fedora RPM. The original GTK layout remains available. For experimental Qt 6 / QML development, see the [qt6 branch](https://github.com/miraficus/ReGreet/tree/qt6).
+
 ## Screenshots
 
-![Welcome](https://user-images.githubusercontent.com/25344287/221668247-f5193c01-2202-4739-803b-6f163da3d03b.png)
-![Dropdown session menu](https://user-images.githubusercontent.com/25344287/221668339-524a731f-509c-46a7-9ceb-e6c8e92a61a0.png)
-![Manual session entry](https://user-images.githubusercontent.com/25344287/221668422-ab82d10b-3167-4a31-9705-c1d066ced252.png)
-![Password entry with selected user](https://user-images.githubusercontent.com/25344287/221668490-cfd231a8-bcb9-426b-ba27-783b09c29e9c.png)
-![Password entry with manual user](https://user-images.githubusercontent.com/25344287/221668537-dbc8ebda-b1ec-4f71-a521-77674e2ee992.png)
-![Login fail](https://user-images.githubusercontent.com/25344287/226113001-a66e8303-6d1f-4f75-b362-baccb9e07f9f.png)
+The Monochrome example uses a dark neutral palette inspired by Breeze Monochrome, JetBrains Mono and a custom wallpaper. Screenshots supplied by Miraficus from the GTK fork's demo mode; the wallpaper is not bundled with the package.
 
-These screenshots use the
-[Canta GTK theme](https://github.com/vinceliuice/Canta-theme) in dark mode with
-the Roboto font. All screenshots are provided under the
-[CC-BY-SA-4.0 license](https://creativecommons.org/licenses/by-sa/4.0/legalcode).
+| English | Czech |
+| --- | --- |
+| ![English login](screenshots/monochrome-en.webp) | ![Czech login](screenshots/monochrome-cs.webp) |
+| ![English QWERTY keyboard](screenshots/monochrome-en-keyboard.webp) | ![Czech QWERTZ keyboard](screenshots/monochrome-cs-keyboard.webp) |
+
+The date language is independently configurable; these screenshots use the Czech clock locale.
 
 ## Features
+
+### Miraficus fork
+
+- Optional desktop layout: automatically requests the selected user's PAM prompt, with the session selector separate from the login form.
+- Full-width bottom bar with session selection, optional on-screen keyboard, and power actions.
+- Czech localization alongside existing translations, with locale-aware clock and keyboard (Czech QWERTZ with accented letters, English QWERTY).
+- Built-in virtual keyboard with Shift, punctuation, cursor insertion, selection and backspace; no external keyboard process required.
+- Configurable suspend, hibernate, hybrid sleep (off by default), firmware setup, reboot and shutdown, with confirmation and logind capability checks for extra actions.
+- Monochrome TOML and CSS example, JetBrains Mono, customizable greeting and unframed clock.
+- Static wallpaper by default, with Glycin support for JPEG XL and SVG when their loaders are installed; optional motion, decode timeout and graceful fallback when a wallpaper fails.
+- Graceful handling of invalid session files and manual username entry if AccountsService is unavailable.
+- Fedora 45 side-by-side RPM and safe demo mode that never executes power actions.
+
+### Upstream features
 
 - Shows a dropdown list of existing users and X11/Wayland sessions
 - Allows manual entry of username and session command
@@ -65,7 +79,7 @@ the Roboto font. All screenshots are provided under the
 - D-Bus
 - AccountsService
 - Glycin (for background images; supported formats depend on installed plugins)
-- GStreamer (for background animated images & video; supported formats depend on
+- GStreamer (optional, for background animated images & video; supported formats depend on
   installed plugins)
 - A Wayland compositor (such as [Cage](https://www.hjdskes.nl/projects/cage/) or
   [Sway](https://swaywm.org/) or [Hyprland](https://hyprland.org/))
@@ -75,6 +89,21 @@ the Roboto font. All screenshots are provided under the
 greetd greeter constantly failing isn't as much fun as it sounds.
 
 ## Installation
+
+### Fedora 45 (Miraficus fork)
+
+Download the `regreet-miraficus` RPM artifact from the [Fedora RPM workflow](https://github.com/miraficus/ReGreet/actions). Extract the artifact and install:
+
+```sh
+sudo dnf install ./regreet-miraficus-*.rpm
+LANG=cs_CZ.UTF-8 regreet-miraficus --demo \\
+  --config /usr/share/regreet-miraficus/examples/monochrome.toml \\
+  --style /usr/share/regreet-miraficus/examples/monochrome.css
+````
+
+Demo credentials: OTP `0248`, password `pass`. The package does not replace the original greeter or restart greetd. See the fork configuration section below before enabling it in greetd.
+
+The Arch Linux and NixOS packages described below refer to upstream ReGreet, not this fork.
 
 ### Arch Linux
 
