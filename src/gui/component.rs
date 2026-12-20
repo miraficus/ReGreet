@@ -205,8 +205,14 @@ fn keyboard_input(fields: &[(gtk::Widget, gtk::Editable)], key: Option<&str>) {
         return;
     };
 
+    // GTK may select the entire entry when grabbing focus. Take a snapshot of
+    // the real cursor/selection first, and only change focus before editing.
     let mut pos = field.position();
-    if let Some((start, end)) = field.selection_bounds() {
+    let selection = field.selection_bounds();
+    if !widget.has_focus() && widget.focus_child().is_none() {
+        widget.grab_focus();
+    }
+    if let Some((start, end)) = selection {
         field.delete_text(start.min(end), start.max(end));
         pos = start.min(end);
     } else if key.is_none() && pos > 0 {
@@ -216,8 +222,32 @@ fn keyboard_input(fields: &[(gtk::Widget, gtk::Editable)], key: Option<&str>) {
     if let Some(key) = key {
         field.insert_text(key, &mut pos);
     }
+    // Collapse the selection after editing, otherwise a subsequent key can
+    // replace the text just entered. Never grab focus again after this.
+    field.select_region(pos, pos);
     field.set_position(pos);
-    widget.grab_focus();
+}
+
+/// Keep ASCII punctuation accessible in either layout for arbitrary passwords.
+/// Czech uses QWERTZ and adds a dedicated row for accented letters.
+fn keyboard_rows(locale: &str) -> &'static [(&'static str, &'static str)] {
+    let language = locale.split(['_', '-', '.', '@']).next().unwrap_or("");
+    if language.eq_ignore_ascii_case("cs") {
+        &[
+            ("1234567890-=`", "!@#$%^&*()_+~"),
+            ("qwertzuiop[]\\", "QWERTZUIOP{}|"),
+            ("asdfghjkl;'", "ASDFGHJKL:\""),
+            ("yxcvbnm,./", "YXCVBNM<>?"),
+            ("ěščřžýáíéůúďťň", "ĚŠČŘŽÝÁÍÉŮÚĎŤŇ"),
+        ]
+    } else {
+        &[
+            ("1234567890-=`", "!@#$%^&*()_+~"),
+            ("qwertyuiop[]\\", "QWERTYUIOP{}|"),
+            ("asdfghjkl;'", "ASDFGHJKL:\""),
+            ("zxcvbnm,./", "ZXCVBNM<>?"),
+        ]
+    }
 }
 
 /// Optional in-process keyboard. It lives inside the login panel, so Cage
@@ -246,18 +276,15 @@ fn setup_keyboard(widgets: &GreeterWidgets) {
     panel.set_visible(false);
     let mut keys = Vec::new();
 
-    for (normal, shifted) in [
-        ("1234567890-=`", "!@#$%^&*()_+~"),
-        ("qwertyuiop[]\\", "QWERTYUIOP{}|"),
-        ("asdfghjkl;'", "ASDFGHJKL:\""),
-        ("zxcvbnm,./", "ZXCVBNM<>?"),
-        ("ěščřžýáíéůúďťň", "ĚŠČŘŽÝÁÍÉŮÚĎŤŇ"),
-    ] {
+    let languages = gtk::glib::language_names();
+    let locale = languages.first().map_or("C", |language| language.as_str());
+    for &(normal, shifted) in keyboard_rows(locale) {
         let row = gtk::Box::new(gtk::Orientation::Horizontal, 3);
         row.set_homogeneous(true);
         for (lower, upper) in normal.chars().zip(shifted.chars()) {
             let button = gtk::Button::with_label(&lower.to_string());
             button.set_focusable(false);
+            button.set_focus_on_click(false);
             button.add_css_class("keyboard-key");
             let fields = fields.clone();
             button.connect_clicked(move |button| {
@@ -274,6 +301,7 @@ fn setup_keyboard(widgets: &GreeterWidgets) {
     let actions = gtk::Box::new(gtk::Orientation::Horizontal, 4);
     let shift = gtk::ToggleButton::with_label("Shift");
     shift.set_focusable(false);
+    shift.set_focus_on_click(false);
     shift.connect_toggled(move |shift| {
         for (button, lower, upper) in &keys {
             button.set_label(if shift.is_active() { upper } else { lower });
@@ -282,10 +310,12 @@ fn setup_keyboard(widgets: &GreeterWidgets) {
     let space = gtk::Button::with_label(&gettext("Space"));
     space.set_hexpand(true);
     space.set_focusable(false);
+    space.set_focus_on_click(false);
     let target = fields.clone();
     space.connect_clicked(move |_| keyboard_input(&target, Some(" ")));
     let backspace = gtk::Button::with_label("⌫");
     backspace.set_focusable(false);
+    backspace.set_focus_on_click(false);
     backspace.set_tooltip_text(Some(&gettext("Backspace")));
     backspace.connect_clicked(move |_| keyboard_input(&fields, None));
     actions.append(&shift);
@@ -297,6 +327,7 @@ fn setup_keyboard(widgets: &GreeterWidgets) {
     let toggle = gtk::ToggleButton::with_label(&gettext("Keyboard"));
     toggle.set_valign(gtk::Align::Center);
     toggle.set_focusable(false);
+    toggle.set_focus_on_click(false);
     toggle.connect_toggled(move |toggle| panel.set_visible(toggle.is_active()));
     widgets.ui.session_footer.append(&toggle);
 }
@@ -921,5 +952,65 @@ impl AsyncComponent for Greeter {
                 self.choose_monitor(display_name.as_str(), &sender)
             }
         };
+    }
+}
+
+
+#[cfg(test)]
+mod keyboard_tests {
+    use super::*;
+
+    #[test]
+    fn layout_follows_locale() {
+        for locale in ["cs", "cs_CZ.UTF-8", "cs-CZ"] {
+            let rows = keyboard_rows(locale);
+            assert_eq!(rows.len(), 5);
+            assert!(rows[1].0.starts_with("qwertz"));
+            assert!(rows[3].0.starts_with('y'));
+            assert!(rows[4].0.contains('ě'));
+        }
+        for locale in ["en_US.UTF-8", "en_GB", "C"] {
+            let rows = keyboard_rows(locale);
+            assert_eq!(rows.len(), 4);
+            assert!(rows[1].0.starts_with("qwerty"));
+            assert!(rows[3].0.starts_with('z'));
+            assert!(rows.iter().all(|(normal, _)| normal.is_ascii()));
+        }
+        for locale in ["cs", "en"] {
+            for (normal, shifted) in keyboard_rows(locale) {
+                assert_eq!(normal.chars().count(), shifted.chars().count());
+            }
+        }
+    }
+
+    #[test]
+    fn keyboard_password_keeps_cursor_and_selection() {
+        gtk::init().expect("GTK keyboard tests require a display (use xvfb-run)");
+        let window = gtk::Window::new();
+        let entry = gtk::PasswordEntry::new();
+        window.set_child(Some(&entry));
+        window.present();
+        entry.grab_focus();
+
+        let fields = [(
+            entry.clone().upcast::<gtk::Widget>(),
+            entry.clone().upcast::<gtk::Editable>(),
+        )];
+        for key in ["p", "a", "s", "s"] {
+            keyboard_input(&fields, Some(key));
+            assert!(entry.selection_bounds().is_none());
+        }
+        assert_eq!(entry.text().as_str(), "pass");
+        assert_eq!(entry.position(), 4);
+
+        keyboard_input(&fields, None);
+        assert_eq!(entry.text().as_str(), "pas");
+        entry.set_position(1);
+        keyboard_input(&fields, Some("ě"));
+        assert_eq!(entry.text().as_str(), "pěas");
+        entry.select_region(1, 3);
+        keyboard_input(&fields, Some("a"));
+        assert_eq!(entry.text().as_str(), "pas");
+        window.close();
     }
 }
