@@ -42,6 +42,11 @@ box.session-footer {
     color: #dedede;
 }
 
+.login-panel label.welcome-message {
+    font-size: 18px;
+    font-weight: bold;
+}
+
 /* GTK4 ComboBoxText has an inner button; style the actual controls. */
 .login-panel button,
 .desktop-bar button,

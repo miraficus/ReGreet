@@ -475,7 +475,7 @@ impl AsyncComponent for Greeter {
             widgets.ui.bottom_widgets.set_margin_bottom(76);
             widgets.ui.clock_frame.remove_css_class("background");
             widgets.ui.clock_frame.add_css_class("desktop-clock");
-            widgets.ui.clock_frame.set_margin_top(24);
+            widgets.ui.clock_frame.set_margin_top(64);
             widgets.ui.login_panel.remove_css_class("background");
             widgets.ui.desktop_bar.set_visible(true);
         }

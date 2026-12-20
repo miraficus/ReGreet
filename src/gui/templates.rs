@@ -62,6 +62,7 @@ impl WidgetTemplate for Ui {
                     #[name = "message_label"]
                     attach[0, 0, 3, 1] = &gtk::Label {
                         set_margin_bottom: 15,
+                        add_css_class: "welcome-message",
 
                         // Format all messages in boldface.
                         #[wrap(Some)]
