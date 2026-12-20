@@ -13,12 +13,12 @@ cmake --build build-qt -j
 ./build-qt/regreet-miraficus-qt --demo --locale cs_CZ --background /usr/share/backgrounds/fuji/default/fuji.jpg
 ```
 
-Use `--windowed` for a normal desktop window; omit the background option for a neutral dark background. Use `--locale en_US` to preview English. If JetBrains Mono is available it is used. The first demo code is **0248**, followed by **pass**. Session/user selections and power confirmations are simulations.
+Use `--windowed` for a normal desktop window; omit the background option for a neutral dark background. Use `--locale en_US` to preview English. If JetBrains Mono is available it is used. As in the GTK demo, enter **pass** directly or enter **0248** followed by **pass**. A success message appears instead of launching a real session; use Try again to reset. Session/user selections and power confirmations are simulations.
 
 A separate Fedora 45 RPM workflow builds `regreet-miraficus-qt` against the Fedora release repository's Qt 6.11.2 baseline, leaving the GTK package and its config untouched. Download the `regreet-miraficus-qt-fedora45` artifact (the separate `-debug` artifact is optional). To install only the preview, extract the archive and run:
 
 ```sh
-sudo dnf install --no-best --setopt=install_weak_deps=False ./regreet-miraficus-qt-0.1.0-2.fc45.x86_64.rpm
+sudo dnf install --no-best --setopt=install_weak_deps=False ./regreet-miraficus-qt-0.1.0-3.fc45.x86_64.rpm
 ```
 
 Review the proposed transaction before confirming, and cancel if it proposes unexpected system upgrades. Do not bypass RPM dependencies.
@@ -30,7 +30,7 @@ QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software ./build-qt/regreet-miraficus
 QT_QPA_PLATFORM=offscreen QT_QUICK_BACKEND=software ./build-qt/regreet-miraficus-qt --demo --locale en_US --smoke-test
 ```
 
-These check QML load, consecutive keyboard input, replacement, backspace, demo OTP/password and authentication failure. Actual Wayland rendering and input still need manual testing.
+These check QML load, consecutive keyboard input, replacement, backspace, direct demo password, OTP/password and authentication failure. Actual Wayland rendering and input still need manual testing.
 
 ## Porting roadmap
 

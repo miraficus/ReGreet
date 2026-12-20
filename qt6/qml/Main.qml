@@ -29,6 +29,7 @@ ApplicationWindow {
     property date currentTime: new Date()
     property int authStep: 0
     property string notice: ""
+    property bool noticeError: false
     property bool keyboardOpen: false
     property bool shifted: false
     property bool revealPassword: false
@@ -41,6 +42,7 @@ ApplicationWindow {
     function resetAuth() {
         authStep = 0
         notice = ""
+        noticeError = false
         secret.clear()
         revealPassword = false
         secret.forceActiveFocus()
@@ -52,15 +54,19 @@ ApplicationWindow {
         revealPassword = false
         if (authStep === 2) {
             resetAuth()
-        } else if (authStep === 0 && supplied === "0248") {
+        } else if (supplied === "0248") {
             authStep = 1
             notice = ""
-        } else if (authStep === 1 && supplied === "pass") {
+            noticeError = false
+        } else if (supplied === "pass") {
+            // Match the GTK demo client: pass is accepted at either prompt.
             authStep = 2
+            noticeError = false
             notice = t("Demo login successful — no session started.", "Demo přihlášení úspěšné — relace nebyla spuštěna.")
         } else {
             authStep = 0
-            notice = t("Authentication failed. Try again.", "Ověření se nezdařilo. Zkuste to znovu.")
+            noticeError = true
+            notice = t("Demo: use pass, or 0248 followed by pass.", "Demo: zadejte pass nebo 0248 a potom pass.")
         }
         if (authStep !== 2)
             secret.forceActiveFocus()
@@ -109,11 +115,15 @@ ApplicationWindow {
         if (authStep !== 1) return false
         secret.text = "pass"
         submit()
-        if (authStep !== 2) return false
+        if (authStep !== 2 || noticeError) return false
+        resetAuth()
+        for (const k of ["p", "a", "s", "s"]) editKey(k)
+        submit()
+        if (authStep !== 2 || noticeError) return false
         resetAuth()
         secret.text = "incorrect"
         submit()
-        return authStep === 0 && notice.length > 0 && secret.text === ""
+        return authStep === 0 && noticeError && notice.length > 0 && secret.text === ""
     }
 
     component MonoButton: Button {
@@ -132,6 +142,100 @@ ApplicationWindow {
             radius: 5
             color: control.down ? "#424242" : control.hovered ? "#353535" : "#272727"
             border.color: control.activeFocus ? "#49839a" : "#454545"
+        }
+    }
+
+    // Font-independent line icons; keep them legible even without an icon theme.
+    component Glyph: Canvas {
+        id: glyph
+        property string kind: "edit"
+        property color ink: "#dedede"
+        implicitWidth: 22
+        implicitHeight: 22
+        antialiasing: true
+        onKindChanged: requestPaint()
+        onInkChanged: requestPaint()
+        onWidthChanged: requestPaint()
+        onHeightChanged: requestPaint()
+        onPaint: {
+            const c = getContext("2d")
+            c.clearRect(0, 0, width, height)
+            c.save()
+            const s = Math.min(width, height) / 24
+            c.translate((width - 24 * s) / 2, (height - 24 * s) / 2)
+            c.scale(s, s)
+            c.lineWidth = 1.8
+            c.lineCap = "round"
+            c.lineJoin = "round"
+            c.strokeStyle = ink
+            c.beginPath()
+            if (kind === "edit" || kind === "edit-active") {
+                c.moveTo(4, 20); c.lineTo(5, 15); c.lineTo(16.5, 3.5)
+                c.lineTo(20.5, 7.5); c.lineTo(9, 19); c.closePath()
+                c.moveTo(14, 6); c.lineTo(18, 10)
+                if (kind === "edit-active") {
+                    c.moveTo(13, 21); c.lineTo(21, 21)
+                }
+            } else if (kind === "eye" || kind === "eye-off") {
+                c.moveTo(2, 12); c.quadraticCurveTo(12, -1, 22, 12)
+                c.quadraticCurveTo(12, 25, 2, 12)
+                c.closePath()
+                c.moveTo(15, 12); c.arc(12, 12, 3, 0, 2 * Math.PI)
+                if (kind === "eye-off") {
+                    c.moveTo(3, 3); c.lineTo(21, 21)
+                }
+            } else if (kind === "down") {
+                c.moveTo(6, 9); c.lineTo(12, 15); c.lineTo(18, 9)
+            } else if (kind === "backspace") {
+                c.moveTo(2, 12); c.lineTo(8, 5); c.lineTo(21, 5)
+                c.lineTo(21, 19); c.lineTo(8, 19); c.closePath()
+                c.moveTo(11, 9); c.lineTo(17, 15)
+                c.moveTo(17, 9); c.lineTo(11, 15)
+            }
+            c.stroke()
+            c.restore()
+        }
+    }
+
+    component IconButton: MonoButton {
+        id: iconButton
+        property string glyphKind: "edit"
+        implicitWidth: 44
+        implicitHeight: 44
+        padding: 10
+        contentItem: Glyph {
+            kind: iconButton.glyphKind
+            ink: iconButton.enabled ? "#dedede" : "#888888"
+        }
+        Accessible.name: text
+        ToolTip.visible: hovered
+        ToolTip.delay: 500
+        ToolTip.text: text
+    }
+
+    component MonoCombo: ComboBox {
+        id: combo
+        implicitHeight: 44
+        leftPadding: 12
+        rightPadding: 36
+        indicator: Glyph {
+            kind: "down"
+            width: 20
+            height: 20
+            x: combo.width - width - 10
+            y: (combo.height - height) / 2
+        }
+        contentItem: Text {
+            text: combo.displayText
+            font: combo.font
+            color: combo.enabled ? "#dedede" : "#888888"
+            verticalAlignment: Text.AlignVCenter
+            elide: Text.ElideRight
+        }
+        background: Rectangle {
+            radius: 5
+            color: combo.down ? "#353535" : "#262626"
+            border.color: combo.activeFocus ? "#49839a" : "#454545"
         }
     }
 
@@ -218,7 +322,7 @@ ApplicationWindow {
                     Layout.alignment: Qt.AlignRight
                     text: root.t("User:", "Uživatel:")
                 }
-                ComboBox {
+                MonoCombo {
                     id: users
                     Layout.fillWidth: true
                     visible: !root.manualUser
@@ -231,8 +335,9 @@ ApplicationWindow {
                     visible: root.manualUser
                     placeholderText: root.t("Username", "Uživatelské jméno")
                 }
-                MonoButton {
-                    text: "✎"
+                IconButton {
+                    glyphKind: root.manualUser ? "edit-active" : "edit"
+                    text: root.t("Enter username manually", "Zadat uživatelské jméno ručně")
                     onClicked: {
                         root.manualUser = !root.manualUser
                         root.resetAuth()
@@ -252,8 +357,9 @@ ApplicationWindow {
                     onAccepted: root.submit()
                     Component.onCompleted: forceActiveFocus()
                 }
-                MonoButton {
-                    text: root.revealPassword ? "◉" : "◎"
+                IconButton {
+                    glyphKind: root.revealPassword ? "eye-off" : "eye"
+                    text: root.revealPassword ? root.t("Hide password", "Skrýt heslo") : root.t("Show password", "Zobrazit heslo")
                     enabled: secret.enabled
                     focusPolicy: Qt.NoFocus
                     onClicked: root.revealPassword = !root.revealPassword
@@ -277,7 +383,7 @@ ApplicationWindow {
                 visible: root.notice.length > 0
                 text: root.notice
                 wrapMode: Text.Wrap
-                color: root.authStep === 2 ? "#a5c9a5" : "#eda1a1"
+                color: root.noticeError ? "#eda1a1" : root.authStep === 2 ? "#a5c9a5" : "#dedede"
             }
 
             ColumnLayout {
@@ -325,8 +431,11 @@ ApplicationWindow {
                         focusPolicy: Qt.NoFocus
                         onClicked: root.editKey(" ")
                     }
-                    MonoButton {
-                        text: "⌫"
+                    IconButton {
+                        implicitHeight: 38
+                        padding: 8
+                        glyphKind: "backspace"
+                        text: root.t("Backspace", "Smazat znak")
                         focusPolicy: Qt.NoFocus
                         onClicked: root.editKey("\b")
                     }
@@ -358,8 +467,9 @@ ApplicationWindow {
                     anchors.verticalCenter: parent.verticalCenter
                     text: root.t("Session:", "Prostředí:")
                 }
-                ComboBox {
+                MonoCombo {
                     id: session
+                    implicitHeight: 38
                     visible: !root.manualSession
                     width: 160
                     model: ["Plasma", "GNOME", "Sway"]
@@ -371,8 +481,11 @@ ApplicationWindow {
                     implicitHeight: 38
                     placeholderText: root.t("Session command", "Příkaz relace")
                 }
-                MonoButton {
-                    text: "✎"
+                IconButton {
+                    implicitHeight: 38
+                    padding: 8
+                    glyphKind: root.manualSession ? "edit-active" : "edit"
+                    text: root.t("Enter session manually", "Zadat relaci ručně")
                     onClicked: {
                         root.manualSession = !root.manualSession
                         if (root.manualSession) sessionText.forceActiveFocus()
@@ -410,12 +523,50 @@ ApplicationWindow {
         id: confirmPower
         anchors.centerIn: parent
         modal: true
+        width: Math.min(root.width - 32, 440)
+        padding: 16
+        focus: true
         title: root.pendingPower
-        standardButtons: Dialog.Ok | Dialog.Cancel
-        Label {
+        closePolicy: Popup.CloseOnEscape
+        background: Rectangle {
+            radius: 9
+            color: "#202020"
+            border.color: "#454545"
+        }
+        header: Label {
+            text: confirmPower.title
+            font.pixelSize: 18
+            font.bold: true
+            padding: 16
+            color: "#dedede"
+        }
+        contentItem: Label {
             text: root.t("Demo only — no power command will run.", "Pouze demo — žádný příkaz napájení se neprovede.")
+            color: "#dedede"
             wrapMode: Text.Wrap
         }
-        onAccepted: root.notice = root.t("Demo power action skipped.", "Akce napájení v demo režimu přeskočena.")
+        footer: Item {
+            implicitHeight: 58
+            RowLayout {
+                anchors.right: parent.right
+                anchors.rightMargin: 16
+                anchors.verticalCenter: parent.verticalCenter
+                MonoButton {
+                    id: cancelPower
+                    text: root.t("Cancel", "Zrušit")
+                    onClicked: confirmPower.reject()
+                }
+                MonoButton {
+                    text: root.t("Confirm", "Potvrdit")
+                    onClicked: confirmPower.accept()
+                }
+            }
+        }
+        onOpened: cancelPower.forceActiveFocus()
+        onClosed: if (secret.enabled) secret.forceActiveFocus()
+        onAccepted: {
+            root.noticeError = false
+            root.notice = root.t("Demo power action skipped.", "Akce napájení v demo režimu přeskočena.")
+        }
     }
 }

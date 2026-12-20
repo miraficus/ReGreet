@@ -1,6 +1,6 @@
 Name:           regreet-miraficus-qt
 Version:        0.1.0
-Release:        2%{?dist}
+Release:        3%{?dist}
 Summary:        Experimental Qt6/QML ReGreet preview (demo only)
 License:        GPL-3.0-or-later
 URL:            https://github.com/miraficus/ReGreet/tree/qt6
@@ -48,6 +48,9 @@ fi
 %{_bindir}/regreet-miraficus-qt
 
 %changelog
+* Sun Dec 20 2026 Miraficus <miraficus@users.noreply.github.com> - 0.1.0-3
+- Match GTK demo credentials and improve icons, selectors and power dialog
+
 * Sun Dec 20 2026 Miraficus <miraficus@users.noreply.github.com> - 0.1.0-2
 - Build against Fedora 45 base Qt 6.11.2 for compatibility with non-updated installations
 

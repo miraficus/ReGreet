@@ -34,6 +34,8 @@ int main(int argc, char **argv)
         return 2;
     }
 
+    qInfo("Demo credentials: pass, or OTP 0248 followed by pass. No real session will start.");
+
     const QLocale uiLocale = parser.isSet(locale)
         ? QLocale(parser.value(locale)) : QLocale::system();
     QLocale::setDefault(uiLocale);
