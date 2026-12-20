@@ -9,8 +9,16 @@ jobs:
     runs-on: ubuntu-latest
     container: fedora:45
     steps:
-      - name: Install build dependencies
-        run: dnf -y install git tar gzip rpm-build cmake cmake-rpm-macros gcc-c++ qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtdeclarative qt6-qtbase-gui
+      # Build against the Fedora release baseline, not the latest Qt update.
+      - name: Install baseline build dependencies
+        run: dnf -y --repo=fedora install git tar gzip rpm-build cmake cmake-rpm-macros gcc-c++ qt6-qtbase-devel qt6-qtdeclarative-devel qt6-qtdeclarative qt6-qtbase-gui
+      - name: Verify Qt baseline
+        shell: bash
+        run: |
+          set -euo pipefail
+          rpm -q qt6-qtbase qt6-qtdeclarative
+          [[ "$(rpm -q --qf '%{VERSION}' qt6-qtbase)" == 6.11.2 ]]
+          [[ "$(rpm -q --qf '%{VERSION}' qt6-qtdeclarative)" == 6.11.2 ]]
       - uses: actions/checkout@v4
       - name: Build and test RPM
         shell: bash
@@ -24,10 +32,23 @@ jobs:
           cp -a qt6/CMakeLists.txt qt6/main.cpp qt6/qml LICENSE "$staging/$name/"
           tar -czf "$top/SOURCES/$name.tar.gz" -C "$staging" "$name"
           rpmbuild -bb --define "_topdir $top" qt6/packaging/regreet-miraficus-qt.spec
-          mkdir -p artifacts
-          find "$top/RPMS" -name 'regreet-miraficus-qt-*.rpm' -exec cp '{}' artifacts/ ';'
+          mkdir -p artifacts debug-artifacts
+          find "$top/RPMS" -name 'regreet-miraficus-qt-[0-9]*.rpm' -exec cp '{}' artifacts/ ';'
+          find "$top/RPMS" -name 'regreet-miraficus-qt-debug*.rpm' -exec cp '{}' debug-artifacts/ ';'
+          for package in artifacts/*.rpm; do
+            rpm -qpR "$package" | tee requires.txt
+            if grep -Eq 'Qt_6\.(1[2-9]|[2-9][0-9])([^0-9]|$)' requires.txt; then
+              echo "RPM requires a newer Qt ABI than Fedora's baseline"
+              exit 1
+            fi
+          done
       - uses: actions/upload-artifact@v4
         with:
           name: regreet-miraficus-qt-fedora45
           path: artifacts/*.rpm
           if-no-files-found: error
+      - uses: actions/upload-artifact@v4
+        with:
+          name: regreet-miraficus-qt-fedora45-debug
+          path: debug-artifacts/*.rpm
+          if-no-files-found: ignore

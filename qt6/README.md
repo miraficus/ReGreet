@@ -15,7 +15,13 @@ cmake --build build-qt -j
 
 Use `--windowed` for a normal desktop window; omit the background option for a neutral dark background. Use `--locale en_US` to preview English. If JetBrains Mono is available it is used. The first demo code is **0248**, followed by **pass**. Session/user selections and power confirmations are simulations.
 
-A separate Fedora 45 RPM workflow builds `regreet-miraficus-qt`, leaving the GTK package and its config untouched.
+A separate Fedora 45 RPM workflow builds `regreet-miraficus-qt` against the Fedora release repository's Qt 6.11.2 baseline, leaving the GTK package and its config untouched. Download the `regreet-miraficus-qt-fedora45` artifact (the separate `-debug` artifact is optional). To install only the preview, extract the archive and run:
+
+```sh
+sudo dnf install --no-best --setopt=install_weak_deps=False ./regreet-miraficus-qt-0.1.0-2.fc45.x86_64.rpm
+```
+
+Review the proposed transaction before confirming, and cancel if it proposes unexpected system upgrades. Do not bypass RPM dependencies.
 
 ## Checks
 
