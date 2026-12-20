@@ -23,6 +23,7 @@
 #include <QJsonObject>
 #include <QStringList>
 #include <QObject>
+#include <cstdio>
 #include <cstddef>
 #include <cstdint>
 
@@ -199,17 +200,25 @@ int main(int argc, char **argv)
     engine.rootContext()->setContextProperty("previewLocale", clockLocale);
     engine.rootContext()->setContextProperty("wallpaperUrl", wallpaper);
     engine.load(QUrl("qrc:/qml/Main.qml"));
-    if (engine.rootObjects().isEmpty())
+    if (engine.rootObjects().isEmpty()) {
+        std::fprintf(stderr, "QML startup failed: no root object loaded\n");
         return 1;
+    }
 
     if (parser.isSet(smoke)) {
         QVariant result;
         if (!QMetaObject::invokeMethod(engine.rootObjects().constFirst(), "runSmokeTest",
-                                      Q_RETURN_ARG(QVariant, result)) || !result.toBool()) {
-            qCritical("QML smoke test failed");
+                                      Q_RETURN_ARG(QVariant, result))) {
+            std::fprintf(stderr, "QML smoke test: failed to invoke test function\n");
             return 1;
         }
-        qInfo("QML smoke test passed");
+        if (result.toString() != QStringLiteral("ok")) {
+            const QByteArray reason = result.isValid() ? result.toString().toUtf8()
+                                                       : QByteArray("invalid result / QML exception");
+            std::fprintf(stderr, "QML smoke test failed: %s\n", reason.constData());
+            return 1;
+        }
+        std::fprintf(stderr, "QML smoke test passed\n");
         return 0;
     }
     return app.exec();

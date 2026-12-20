@@ -1,6 +1,6 @@
 Name:           regreet-miraficus-qt
 Version:        0.1.0
-Release:        7%{?dist}
+Release:        8%{?dist}
 Summary:        Experimental Qt6/QML ReGreet preview (demo only)
 License:        GPL-3.0-or-later
 URL:            https://github.com/miraficus/ReGreet/tree/qt6
@@ -52,6 +52,9 @@ fi
 %{_bindir}/regreet-miraficus-qt
 
 %changelog
+* Sun Dec 20 2026 Miraficus <miraficus@users.noreply.github.com> - 0.1.0-8
+- Correct QML font metrics method and report smoke test failure stages
+
 * Sun Dec 20 2026 Miraficus <miraficus@users.noreply.github.com> - 0.1.0-7
 - Read demo presentation settings, remember successful demo choices, and size session names
 

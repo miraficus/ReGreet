@@ -40,7 +40,7 @@ ApplicationWindow {
     readonly property real sessionWidth: {
         let preferred = 160
         for (const name of previewSessions)
-            preferred = Math.max(preferred, sessionMetrics.horizontalAdvance(name) + 56)
+            preferred = Math.max(preferred, sessionMetrics.advanceWidth(name) + 56)
         return Math.min(preferred, Math.max(160, root.width * 0.35))
     }
     FontMetrics { id: sessionMetrics; font: root.font }
@@ -128,37 +128,40 @@ ApplicationWindow {
     }
 
     function runSmokeTest() {
-        if (users.count !== 2 || session.count !== 2 || session.currentText !== "Plasma"
-                || session.width < sessionMetrics.horizontalAdvance("Steam Gaming Mode") + 36)
-            return false
+        if (users.count !== 2 || session.count !== 2 || session.currentText !== "Plasma")
+            return "fixture list or selected session"
+        if (session.width < sessionMetrics.advanceWidth("Steam Gaming Mode") + 36)
+            return "session selector is too narrow: " + session.width
         if (users.popup.background.radius !== 9 || session.popup.background.radius !== 9
                 || users.popup.padding < 6 || session.popup.padding < 6
                 || users.popup.contentItem.highlight !== null || session.popup.contentItem.highlight !== null)
-            return false
+            return "popup styling"
         resetAuth()
         for (const k of ["p", "a", "s", "s"]) editKey(k)
         if (secret.text !== "pass" || secret.cursorPosition !== 4)
-            return false
+            return "virtual keyboard insertion"
         secret.select(1, 3)
         editKey("ě")
-        if (secret.text !== "pěs") return false
+        if (secret.text !== "pěs") return "virtual keyboard selection replacement"
         editKey("\b")
-        if (secret.text !== "ps") return false
+        if (secret.text !== "ps") return "virtual keyboard backspace"
         resetAuth()
         secret.text = "0248"
         submit()
-        if (authStep !== 1) return false
+        if (authStep !== 1) return "demo OTP transition"
         secret.text = "pass"
         submit()
-        if (authStep !== 2 || noticeError) return false
+        if (authStep !== 2 || noticeError) return "demo two-step login"
         resetAuth()
         for (const k of ["p", "a", "s", "s"]) editKey(k)
         submit()
-        if (authStep !== 2 || noticeError) return false
+        if (authStep !== 2 || noticeError) return "demo direct login"
         resetAuth()
         secret.text = "incorrect"
         submit()
-        return authStep === 0 && noticeError && notice.length > 0 && secret.text === ""
+        if (!(authStep === 0 && noticeError && notice.length > 0 && secret.text === ""))
+            return "demo rejected credentials"
+        return "ok"
     }
 
     component MonoButton: Button {
