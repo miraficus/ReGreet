@@ -100,6 +100,9 @@ ApplicationWindow {
     }
 
     function runSmokeTest() {
+        if (users.popup.background.radius !== 7 || session.popup.background.radius !== 7
+                || users.popup.padding < 5 || session.popup.padding < 5)
+            return false
         resetAuth()
         for (const k of ["p", "a", "s", "s"]) editKey(k)
         if (secret.text !== "pass" || secret.cursorPosition !== 4)
@@ -236,6 +239,39 @@ ApplicationWindow {
             radius: 5
             color: combo.down ? "#353535" : "#262626"
             border.color: combo.activeFocus ? "#49839a" : "#454545"
+        }
+
+        // Keep Qt's popup positioning and selection handling; only restyle it.
+        popup.padding: 5
+        popup.background: Rectangle {
+            radius: 7
+            color: "#202020"
+            border.color: "#454545"
+        }
+        delegate: ItemDelegate {
+            id: choice
+            required property int index
+            required property string modelData
+            width: combo.popup.availableWidth
+            implicitHeight: 38
+            leftPadding: 8
+            rightPadding: 8
+            text: modelData
+            font: combo.font
+            highlighted: combo.highlightedIndex === index
+            contentItem: Text {
+                text: choice.text
+                font: choice.font
+                color: "#dedede"
+                verticalAlignment: Text.AlignVCenter
+                elide: Text.ElideRight
+            }
+            background: Rectangle {
+                radius: 4
+                color: choice.down ? "#454545"
+                    : choice.highlighted || choice.hovered ? "#353535"
+                    : index === combo.currentIndex ? "#2c2c2c" : "transparent"
+            }
         }
     }
 
